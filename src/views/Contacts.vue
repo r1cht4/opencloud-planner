@@ -30,6 +30,9 @@
         </div>
 
         <div class="toolbar-actions">
+          <oc-button v-if="selectedAddressBook" appearance="outline" @click="openCategoryManager">
+            <span>{{ $gettext('Manage categories') }}</span>
+          </oc-button>
           <oc-button appearance="filled" @click="openCreateDialog">
             <oc-icon name="add" size="small" />
             <span>{{ $gettext('New contact') }}</span>
@@ -50,52 +53,102 @@
       </div>
 
       <div v-else class="split-view" :class="{ 'is-detail-open': selectedContact }">
-        <div class="contact-list" role="listbox" :aria-label="$gettext('Contacts')">
-          <div v-if="displayContacts.length === 0" class="empty-state-sm">
-            {{ $gettext('No contacts found.') }}
+        <div class="contact-list-column">
+          <div class="contact-list-controls">
+            <div
+              class="contact-view-toggle"
+              role="group"
+              :aria-label="$gettext('Contact list view')"
+            >
+              <button
+                type="button"
+                :aria-pressed="!groupByCategory"
+                @click="setGroupByCategory(false)"
+              >
+                {{ $gettext('All contacts') }}
+              </button>
+              <button
+                type="button"
+                :aria-pressed="groupByCategory"
+                @click="setGroupByCategory(true)"
+              >
+                {{ $gettext('Group by category') }}
+              </button>
+            </div>
           </div>
 
-          <button
-            v-for="(contact, idx) in displayContacts"
-            :key="contact.id"
-            class="contact-row"
-            :class="{ 'is-selected': selectedContact?.id === contact.id }"
-            role="option"
-            :aria-selected="selectedContact?.id === contact.id"
-            :tabindex="
-              selectedContact?.id === contact.id
-                ? 0
-                : selectedContact === null && idx === 0
-                  ? 0
-                  : -1
-            "
-            @click="selectContact(contact)"
-            @keydown.up.prevent="navigateContacts(-1, idx)"
-            @keydown.down.prevent="navigateContacts(1, idx)"
-            @keydown.enter.prevent="selectContact(contact)"
-            @keydown.space.prevent="selectContact(contact)"
-          >
-            <img
-              v-if="safePhotoSrc(contact.photo)"
-              :src="safePhotoSrc(contact.photo)"
-              class="avatar avatar-photo"
-              alt=""
-            />
-            <div
-              v-else
-              class="avatar"
-              :style="{ backgroundColor: avatarColor(contact.displayName) }"
+          <div class="contact-list">
+            <div v-if="displayContacts.length === 0" class="empty-state-sm">
+              {{ $gettext('No contacts found.') }}
+            </div>
+
+            <section
+              v-for="group in contactListGroups"
+              :key="group.key"
+              :class="{ 'category-group': groupByCategory }"
+              :role="groupByCategory ? 'group' : undefined"
+              :aria-label="groupByCategory ? group.name : undefined"
             >
-              {{ initials(contact.displayName) }}
-            </div>
-            <div class="contact-info">
-              <div class="contact-name">{{ contactLabel(contact) }}</div>
-              <div v-if="contact.organization" class="contact-sub">{{ contact.organization }}</div>
-              <div v-else-if="contact.emails.length" class="contact-sub">
-                {{ contact.emails[0].value }}
-              </div>
-            </div>
-          </button>
+              <button
+                v-if="groupByCategory"
+                type="button"
+                class="category-group-toggle"
+                :aria-expanded="!group.collapsed"
+                @click="toggleCategory(group.key)"
+              >
+                <span>
+                  {{ group.name }}
+                  <span class="category-group-count">({{ group.count }})</span>
+                </span>
+                <oc-icon :name="group.collapsed ? 'arrow-right-s' : 'arrow-down-s'" size="small" />
+              </button>
+              <template v-if="!group.collapsed">
+                <button
+                  v-for="row in group.rows"
+                  :key="`${group.name}-${row.contact.id}`"
+                  type="button"
+                  class="contact-row"
+                  :class="{ 'is-selected': selectedContact?.id === row.contact.id }"
+                  :aria-pressed="selectedContact?.id === row.contact.id"
+                  :tabindex="
+                    selectedContact?.id === row.contact.id
+                      ? 0
+                      : selectedContact === null && row.index === 0
+                        ? 0
+                        : -1
+                  "
+                  @click="selectContact(row.contact)"
+                  @keydown.up.prevent="navigateContacts(-1, row.index)"
+                  @keydown.down.prevent="navigateContacts(1, row.index)"
+                  @keydown.enter.prevent="selectContact(row.contact)"
+                  @keydown.space.prevent="selectContact(row.contact)"
+                >
+                  <img
+                    v-if="safePhotoSrc(row.contact.photo)"
+                    :src="safePhotoSrc(row.contact.photo)"
+                    class="avatar avatar-photo"
+                    alt=""
+                  />
+                  <div
+                    v-else
+                    class="avatar"
+                    :style="{ backgroundColor: avatarColor(row.contact.displayName) }"
+                  >
+                    {{ initials(row.contact.displayName) }}
+                  </div>
+                  <div class="contact-info">
+                    <div class="contact-name">{{ contactLabel(row.contact) }}</div>
+                    <div v-if="row.contact.organization" class="contact-sub">
+                      {{ row.contact.organization }}
+                    </div>
+                    <div v-else-if="row.contact.emails.length" class="contact-sub">
+                      {{ row.contact.emails[0].value }}
+                    </div>
+                  </div>
+                </button>
+              </template>
+            </section>
+          </div>
         </div>
 
         <div class="contact-detail-pane">
@@ -126,8 +179,17 @@
       :open="showDialog"
       :edit-mode="editMode"
       :contact="editingContact"
+      :categories="categoryOptions"
       @close="closeDialog"
       @save="onSaveContact"
+    />
+    <CategoryManagerDialog
+      :open="categoryManagerOpen"
+      :categories="managedCategories"
+      :on-create="createCategory"
+      :on-rename="renameCategory"
+      :on-delete="deleteCategory"
+      @close="closeCategoryManager"
     />
   </main>
 </template>
@@ -148,6 +210,7 @@ import { useContactsView } from '../composables/useContactsView'
 import ConnectionGate from '../components/ConnectionGate.vue'
 import ContactDetail from '../components/ContactDetail.vue'
 import ContactDialog from '../components/contacts/ContactDialog.vue'
+import CategoryManagerDialog from '../components/contacts/CategoryManagerDialog.vue'
 import PageHeaderActions from '../components/PageHeaderActions.vue'
 import '../styles/modal.css'
 
@@ -162,6 +225,11 @@ const {
   loading,
   errorMessage,
   displayContacts,
+  contactListGroups,
+  groupByCategory,
+  categoryOptions,
+  managedCategories,
+  categoryManagerOpen,
   selectedAddressBook,
   selectedContact,
   initialized,
@@ -180,7 +248,14 @@ const {
   openEditDialog,
   closeDialog,
   onSaveContact,
-  onDeleteContact
+  onDeleteContact,
+  toggleCategory,
+  setGroupByCategory,
+  openCategoryManager,
+  closeCategoryManager,
+  createCategory,
+  renameCategory,
+  deleteCategory
 } = useContactsView()
 
 onMounted(loadInitial)
@@ -201,6 +276,12 @@ onMounted(loadInitial)
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
+}
+.contact-list-controls {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex: none;
 }
 .page-title-row {
   display: flex;
@@ -242,6 +323,43 @@ onMounted(loadInitial)
 .toolbar-actions > .oc-button {
   height: 33px;
   box-sizing: border-box;
+}
+
+.contact-view-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 33px;
+  padding: 2px;
+  border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+  border-radius: 10px;
+  box-sizing: border-box;
+  flex: none;
+}
+
+.contact-view-toggle button {
+  flex: 1;
+  height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.contact-view-toggle button[aria-pressed='true'] {
+  background: var(--oc-role-secondary-container, #cfe6f1);
+  font-weight: 600;
+}
+
+.contact-view-toggle button:focus-visible {
+  outline: 2px solid var(--oc-role-secondary, #356c8c);
+  outline-offset: 1px;
 }
 
 .file-input-hidden {
@@ -310,19 +428,49 @@ onMounted(loadInitial)
   overflow: hidden;
 }
 
-.contact-list {
+.contact-list-column {
   width: 320px;
-  flex-shrink: 0;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.contact-list {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
   border-radius: 12px;
   background: var(--oc-role-surface-container-lowest, #ffffff);
 }
 
+.category-group-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--oc-role-surface-container, #eceef0);
+  background: var(--oc-role-surface-container-low, #f2f4f5);
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.category-group-count {
+  color: var(--oc-role-on-surface-variant, #40484c);
+  font-weight: 400;
+}
+
 .contact-row {
   width: 100%;
   text-align: left;
-  padding: 12px 16px;
+  padding: 8px 16px;
   border: none;
   border-bottom: 1px solid var(--oc-role-surface-container, #eceef0);
   display: flex;
@@ -333,10 +481,10 @@ onMounted(loadInitial)
   color: inherit;
   /* Native virtualization: offscreen rows skip layout/paint entirely, keeping
      multi-thousand-contact lists smooth without a virtual-scroll dependency.
-     The intrinsic size (avatar 40px + 2×12px padding + border) preserves a
+     The intrinsic size (avatar 32px + 2×8px padding + border) preserves a
      stable scrollbar. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 65px;
+  contain-intrinsic-size: auto 49px;
 }
 .contact-row:hover {
   background: var(--oc-role-surface-container-low, #f2f4f5);
@@ -346,15 +494,15 @@ onMounted(loadInitial)
 }
 
 .avatar {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 .avatar-photo {
@@ -405,11 +553,11 @@ onMounted(loadInitial)
   .search-wrap {
     width: 100%;
   }
-  .contact-list {
+  .contact-list-column {
     width: 100%;
     height: 100%;
   }
-  .split-view.is-detail-open .contact-list {
+  .split-view.is-detail-open .contact-list-column {
     display: none;
   }
   .split-view:not(.is-detail-open) .contact-detail-pane {

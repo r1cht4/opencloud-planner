@@ -19,7 +19,7 @@ import { useDAVClient } from './useDAVClient'
 import { useContactsService } from './useContactsService'
 import { useCollectionSync } from './useCollectionSync'
 import { isConflictErrorMessage, mapDavError } from './davErrorMessages'
-import { useSettings } from '../settings/settingsStore'
+import { flushSettingsSave, useSettings } from '../settings/settingsStore'
 import { contactListLabel, sortContactsForDisplay } from '../settings/contactList'
 import { avatarColor, contactInitials } from './contactAvatar'
 import { existingCollectionUrl } from '../settings/collectionDefaults'
@@ -35,6 +35,28 @@ export interface ContactsViewState {
   /** Translated banner text for the service error. */
   errorMessage: Ref<string | null>
   displayContacts: Ref<Contact[]>
+  contactListGroups: Ref<
+    Array<{
+      key: string
+      name: string
+      count: number
+      rows: Array<{ contact: Contact; index: number }>
+      collapsed: boolean
+    }>
+  >
+  groupByCategory: Ref<boolean>
+  categoryGroups: Ref<
+    Array<{
+      key: string
+      name: string
+      count: number
+      rows: Array<{ contact: Contact; index: number }>
+      collapsed: boolean
+    }>
+  >
+  categoryOptions: Ref<string[]>
+  managedCategories: Ref<Array<{ name: string; count: number }>>
+  categoryManagerOpen: Ref<boolean>
   selectedAddressBook: Ref<AddressBook | null>
   selectedContact: Ref<Contact | null>
   initialized: Ref<boolean>
@@ -54,6 +76,13 @@ export interface ContactsViewState {
   closeDialog: () => void
   onSaveContact: (data: Omit<Contact, 'rawVcard' | 'href' | 'etag'>) => Promise<void>
   onDeleteContact: (contact: Contact) => void
+  toggleCategory: (name: string) => void
+  setGroupByCategory: (grouped: boolean) => void
+  openCategoryManager: () => void
+  closeCategoryManager: () => void
+  createCategory: (name: string) => Promise<boolean>
+  renameCategory: (oldName: string, newName: string) => Promise<boolean>
+  deleteCategory: (name: string) => Promise<boolean>
 }
 
 export function useContactsView(): ContactsViewState {
@@ -74,7 +103,13 @@ export function useContactsView(): ContactsViewState {
     updateContact,
     deleteContact
   } = useContactsService()
-  const { settings, loaded: settingsLoaded } = useSettings()
+  const { settings, loaded: settingsLoaded, error: settingsError, update, isLocked } = useSettings()
+  const selectedAddressBook = ref<AddressBook | null>(null)
+  const selectedContact = ref<Contact | null>(null)
+  const initialized = ref(false)
+  const showDialog = ref(false)
+  const editMode = ref(false)
+  const editingContact = ref<Contact | null>(null)
 
   /**
    * List order/labels from the synced `contacts.*` settings: `sortBy` picks the
@@ -84,17 +119,78 @@ export function useContactsView(): ContactsViewState {
   const displayContacts = computed(() =>
     sortContactsForDisplay(filteredContacts.value, settings.value.contacts.sortBy)
   )
+  const groupByCategory = ref(false)
+  const categoryOptions = computed(() => {
+    const bookUrl = selectedAddressBook.value?.url
+    const catalog = bookUrl ? (settings.value.contacts.categoryCatalog[bookUrl] ?? []) : []
+    return [
+      ...new Set([
+        ...catalog,
+        ...contacts.value.flatMap((contact) => contact.categories ?? []).filter(Boolean)
+      ])
+    ].sort((a, b) => a.localeCompare(b))
+  })
+
+  const uncategorizedCategoryKey = '\u0000uncategorized'
+  const collapsedCategories = ref<string[]>([uncategorizedCategoryKey])
+  watch(
+    categoryOptions,
+    (categories) => {
+      collapsedCategories.value = [...new Set([...collapsedCategories.value, ...categories])]
+    },
+    { immediate: true }
+  )
+  const categoryManagerOpen = ref(false)
+  const managedCategories = computed(() =>
+    categoryOptions.value.map((name) => ({
+      name,
+      count: contacts.value.filter((contact) => contact.categories?.includes(name)).length
+    }))
+  )
+
+  const categoryGroups = computed(() => {
+    const visible = displayContacts.value
+    const query = searchQuery.value.trim()
+    const groups = categoryOptions.value.map((name) => ({
+      key: name,
+      name,
+      contacts: visible.filter((contact) => contact.categories?.includes(name))
+    }))
+    const uncategorized = visible.filter((contact) => !contact.categories?.length)
+    if (uncategorized.length) {
+      groups.push({
+        key: uncategorizedCategoryKey,
+        name: $gettext('Uncategorized'),
+        contacts: uncategorized
+      })
+    }
+
+    let index = 0
+    return groups
+      .filter((group) => group.contacts.length > 0 || !query)
+      .map((group) => {
+        const collapsed = collapsedCategories.value.includes(group.key)
+        const rows = collapsed ? [] : group.contacts.map((contact) => ({ contact, index: index++ }))
+        return { key: group.key, name: group.name, count: group.contacts.length, rows, collapsed }
+      })
+  })
+  const contactListGroups = computed(() =>
+    groupByCategory.value
+      ? categoryGroups.value
+      : [
+          {
+            key: 'all',
+            name: '',
+            count: displayContacts.value.length,
+            rows: displayContacts.value.map((contact, index) => ({ contact, index })),
+            collapsed: false
+          }
+        ]
+  )
 
   function contactLabel(contact: Contact): string {
     return contactListLabel(contact, settings.value.contacts.displayOrder)
   }
-
-  const selectedAddressBook = ref<AddressBook | null>(null)
-  const selectedContact = ref<Contact | null>(null)
-  const initialized = ref(false)
-  const showDialog = ref(false)
-  const editMode = ref(false)
-  const editingContact = ref<Contact | null>(null)
 
   /** The service's English error strings are mapped to translated messages. */
   const errorMessage = computed(() => mapDavError(error.value, $gettext))
@@ -125,7 +221,7 @@ export function useContactsView(): ContactsViewState {
   }
 
   async function navigateContacts(direction: -1 | 1, currentIdx: number) {
-    const list = displayContacts.value
+    const list = contactListGroups.value.flatMap((group) => group.rows.map((row) => row.contact))
     const nextIdx = currentIdx + direction
     if (nextIdx < 0 || nextIdx >= list.length) return
     selectContact(list[nextIdx])
@@ -224,6 +320,134 @@ export function useContactsView(): ContactsViewState {
     editingContact.value = null
   }
 
+  function toggleCategory(name: string) {
+    collapsedCategories.value = collapsedCategories.value.includes(name)
+      ? collapsedCategories.value.filter((entry) => entry !== name)
+      : [...collapsedCategories.value, name]
+  }
+
+  function setGroupByCategory(grouped: boolean) {
+    groupByCategory.value = grouped
+  }
+
+  function openCategoryManager() {
+    categoryManagerOpen.value = true
+  }
+
+  function closeCategoryManager() {
+    categoryManagerOpen.value = false
+  }
+
+  async function saveCategoryCatalog(categories: string[]): Promise<boolean> {
+    const bookUrl = selectedAddressBook.value?.url
+    if (!bookUrl) return false
+    const settingPath = 'contacts.categoryCatalog'
+    if (isLocked(settingPath)) {
+      showErrorMessage({ title: $gettext('Categories are locked by your administrator') })
+      return false
+    }
+
+    const nextCatalog = { ...settings.value.contacts.categoryCatalog }
+    const uniqueCategories = [...new Set(categories.map((name) => name.trim()).filter(Boolean))]
+    if (uniqueCategories.length) nextCatalog[bookUrl] = uniqueCategories
+    else delete nextCatalog[bookUrl]
+
+    update(settingPath, nextCatalog)
+    await flushSettingsSave()
+    if (settingsError.value) {
+      showErrorMessage({
+        title: $gettext('Failed to save categories'),
+        desc: settingsError.value
+      })
+      return false
+    }
+    return true
+  }
+
+  function categoryAlreadyExists(name: string, except?: string): boolean {
+    return categoryOptions.value.some(
+      (category) => category !== except && category.toLowerCase() === name.toLowerCase()
+    )
+  }
+
+  async function updateCategoryOnContacts(
+    name: string,
+    transform: (categories: string[]) => string[]
+  ): Promise<boolean> {
+    const affected = contacts.value.filter((contact) => contact.categories?.includes(name))
+    let allUpdated = true
+    for (const contact of affected) {
+      const categories = transform(contact.categories ?? [])
+      const ok = await updateContact({
+        ...contact,
+        categories: categories.length ? [...new Set(categories)] : undefined
+      })
+      if (!ok) {
+        allUpdated = false
+        showErrorMessage({
+          title:
+            mapDavError(error.value, $gettext) ?? $gettext('Failed to update contact categories')
+        })
+      }
+    }
+    if (affected.length) {
+      await refreshSelectedAddressBook()
+      await markOwnWrite()
+    }
+    return allUpdated
+  }
+
+  async function createCategory(name: string): Promise<boolean> {
+    const normalized = name.trim()
+    if (!normalized) {
+      showErrorMessage({ title: $gettext('Category name cannot be empty') })
+      return false
+    }
+    if (categoryAlreadyExists(normalized)) {
+      showErrorMessage({ title: $gettext('A category with this name already exists') })
+      return false
+    }
+    const saved = await saveCategoryCatalog([...categoryOptions.value, normalized])
+    if (saved) showMessage({ title: $gettext('Category created') })
+    return saved
+  }
+
+  async function renameCategory(oldName: string, newName: string): Promise<boolean> {
+    const normalized = newName.trim()
+    if (normalized === oldName) return true
+    if (!normalized) {
+      showErrorMessage({ title: $gettext('Category name cannot be empty') })
+      return false
+    }
+    if (categoryAlreadyExists(normalized, oldName)) {
+      showErrorMessage({ title: $gettext('A category with this name already exists') })
+      return false
+    }
+    const updated = await updateCategoryOnContacts(oldName, (categories) =>
+      categories.map((category) => (category === oldName ? normalized : category))
+    )
+    if (!updated) return false
+
+    const next = categoryOptions.value.filter((category) => category !== oldName)
+    next.push(normalized)
+    const saved = await saveCategoryCatalog(next)
+    if (saved) showMessage({ title: $gettext('Category renamed') })
+    return saved
+  }
+
+  async function deleteCategory(name: string): Promise<boolean> {
+    const updated = await updateCategoryOnContacts(name, (categories) =>
+      categories.filter((category) => category !== name)
+    )
+    if (!updated) return false
+
+    const saved = await saveCategoryCatalog(
+      categoryOptions.value.filter((category) => category !== name)
+    )
+    if (saved) showMessage({ title: $gettext('Category deleted') })
+    return saved
+  }
+
   async function onSaveContact(data: Omit<Contact, 'rawVcard' | 'href' | 'etag'>) {
     if (editMode.value && editingContact.value) {
       const updated: Contact = { ...editingContact.value, ...data }
@@ -305,6 +529,12 @@ export function useContactsView(): ContactsViewState {
     error,
     errorMessage,
     displayContacts,
+    contactListGroups,
+    groupByCategory,
+    categoryGroups,
+    categoryOptions,
+    managedCategories,
+    categoryManagerOpen,
     selectedAddressBook,
     selectedContact,
     initialized,
@@ -323,6 +553,13 @@ export function useContactsView(): ContactsViewState {
     openEditDialog,
     closeDialog,
     onSaveContact,
-    onDeleteContact
+    onDeleteContact,
+    toggleCategory,
+    setGroupByCategory,
+    openCategoryManager,
+    closeCategoryManager,
+    createCategory,
+    renameCategory,
+    deleteCategory
   }
 }

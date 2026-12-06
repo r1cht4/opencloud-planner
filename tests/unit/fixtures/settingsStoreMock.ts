@@ -65,6 +65,7 @@ export function createSettingsStoreMock(state: SettingsMockState) {
   const error = ref<string | null>(null)
 
   return {
+    flushSettingsSave: async (): Promise<void> => undefined,
     useSettings: () => {
       loaded.value = state.loaded
       error.value = state.error

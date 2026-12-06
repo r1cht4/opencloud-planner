@@ -98,6 +98,7 @@ type TestContact = {
   first: string
   last: string
   bday?: string
+  categories?: string[]
 }
 
 const CONTACTS: TestContact[] = [
@@ -117,6 +118,7 @@ function vcard(contact: TestContact): string {
     `FN:${contact.fn}`,
     `N:${contact.last};${contact.first};;;`,
     ...(contact.bday ? [`BDAY:${contact.bday}`] : []),
+    ...(contact.categories?.length ? [`CATEGORIES:${contact.categories.join(',')}`] : []),
     'END:VCARD'
   ].join('\r\n')
 }
@@ -171,16 +173,18 @@ async function mountContacts(): Promise<VueWrapper> {
     global: {
       stubs: {
         ContactDetail: true,
+        CategoryManagerDialog: true,
         PageHeaderActions: true,
         'oc-icon': true,
         'oc-button': true,
         'oc-spinner': true,
         'oc-text-input': true,
+        'oc-textarea': true,
         'oc-select': true
       }
     }
   })
-  await vi.waitFor(() => expect(wrapper!.findAll('.contact-row').length).toBe(3), {
+  await vi.waitFor(() => expect(wrapper!.findAll('.contact-row').length).toBeGreaterThan(0), {
     timeout: 10_000
   })
   return wrapper
@@ -188,6 +192,12 @@ async function mountContacts(): Promise<VueWrapper> {
 
 function listedNames(view: VueWrapper): string[] {
   return view.findAll('.contact-name').map((node) => node.text())
+}
+
+async function expandContactGroups(view: VueWrapper): Promise<void> {
+  for (const group of view.findAll('.category-group-toggle')) {
+    await group.trigger('click')
+  }
 }
 
 beforeEach(() => {
@@ -253,10 +263,105 @@ describe('Contacts view keeps year-less birthdays', () => {
 })
 
 describe('Contacts view honours the contacts settings', () => {
+  it('shows all contacts by default and can group multi-category contacts', async () => {
+    currentContacts = [
+      {
+        uid: 'ada',
+        fn: 'Ada Lovelace',
+        first: 'Ada',
+        last: 'Lovelace',
+        categories: ['Family', 'Work']
+      },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] },
+      { uid: 'zoe', fn: 'Zoe Adams', first: 'Zoe', last: 'Adams' }
+    ]
+    stubFetch()
+    const view = await mountContacts()
+
+    expect(view.findAll('.category-group-toggle')).toHaveLength(0)
+    expect(view.findAll('.contact-row')).toHaveLength(3)
+    expect(listedNames(view)).toEqual(['Zoe Adams', 'Grace Hopper', 'Ada Lovelace'])
+
+    await view.findAll('.contact-view-toggle button')[1].trigger('click')
+    expect(
+      view
+        .findAll('.category-group-toggle')
+        .every((group) => group.attributes('aria-expanded') === 'false')
+    ).toBe(true)
+    expect(view.findAll('.contact-row')).toHaveLength(0)
+    await expandContactGroups(view)
+
+    expect(view.findAll('.contact-row')).toHaveLength(4)
+    expect(view.findAll('.category-group-toggle').map((node) => node.text())).toEqual([
+      'Family (1)',
+      'Work (2)',
+      'Uncategorized (1)'
+    ])
+    expect(listedNames(view)).toContain('Ada Lovelace')
+    expect(listedNames(view)).toContain('Grace Hopper')
+    expect(listedNames(view)).toContain('Zoe Adams')
+
+    await view.findAll('.contact-view-toggle button')[0].trigger('click')
+    expect(view.findAll('.contact-row')).toHaveLength(3)
+    expect(new Set(listedNames(view)).size).toBe(3)
+  })
+
+  it('lets the editor remove one category without dropping the others', async () => {
+    currentContacts = [
+      {
+        uid: 'ada',
+        fn: 'Ada Lovelace',
+        first: 'Ada',
+        last: 'Lovelace',
+        categories: ['Family', 'Work']
+      },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper' },
+      { uid: 'zoe', fn: 'Zoe Adams', first: 'Zoe', last: 'Adams' }
+    ]
+    const calls = stubFetch()
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as {
+      openEditDialog: (contact: Record<string, unknown>) => void
+      displayContacts: Record<string, unknown>[]
+    }
+    setupState.openEditDialog(
+      setupState.displayContacts.find((contact) => contact.id === 'ada') as Record<string, unknown>
+    )
+    await nextTick()
+
+    const categoryChips = document.body.querySelectorAll('.category-chip')
+    expect([...categoryChips].map((chip) => chip.textContent?.trim())).toEqual(['Family', 'Work'])
+    const removeCategoryButton = categoryChips[0].querySelector('button') as HTMLButtonElement
+    removeCategoryButton.click()
+    const editForm = document.body.querySelector('form.modal-form') as HTMLFormElement
+    editForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'PUT' && call.body.includes('CATEGORIES:Work'))
+      ).toBe(true)
+    )
+  })
+
+  it('persists newly created categories per address book', async () => {
+    stubFetch()
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as { createCategory: (name: string) => Promise<boolean> }
+
+    expect(await setupState.createCategory('Clients')).toBe(true)
+    expect(settingsState.calls).toContainEqual([
+      'contacts.categoryCatalog',
+      { [BOOK_PERSONAL]: ['Clients'] }
+    ])
+  })
+
   it('contacts sorted by firstName', async () => {
     setMockSettingsDocument(settingsState, { contacts: { sortBy: 'firstName' } })
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
 
     expect(listedNames(view)).toEqual(['Ada Lovelace', 'Grace Hopper', 'Zoe Adams'])
   })
@@ -264,6 +369,7 @@ describe('Contacts view honours the contacts settings', () => {
   it('sorts by last name by default', async () => {
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
 
     expect(listedNames(view)).toEqual(['Zoe Adams', 'Grace Hopper', 'Ada Lovelace'])
   })
@@ -274,6 +380,7 @@ describe('Contacts view honours the contacts settings', () => {
     })
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
 
     expect(listedNames(view)).toEqual(['Lovelace, Ada', 'Hopper, Grace', 'Adams, Zoe'])
     // Only the list is formatted — the detail pane keeps the stored name.
@@ -293,6 +400,7 @@ describe('Contacts view honours the contacts settings', () => {
   it('feeds a settings change into the list without reloading', async () => {
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
     expect(listedNames(view)[0]).toBe('Zoe Adams')
 
     setMockSettingsDocument(settingsState, { contacts: { sortBy: 'firstName' } })
