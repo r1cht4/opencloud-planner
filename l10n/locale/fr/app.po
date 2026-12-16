@@ -2160,3 +2160,72 @@ msgstr "En retard"
 #~ msgstr ""
 #~ "Les clients qui prennent en charge la découverte automatique n'ont besoin "
 #~ "que de %{origin} — fourni via %{caldav} et %{carddav}."
+
+msgid "Share \"%{name}\""
+msgstr "Partager « %{name} »"
+
+msgid "Can edit"
+msgstr "Peut modifier"
+
+msgid "Can view"
+msgstr "Peut consulter"
+
+msgid "Not accepted yet"
+msgstr "Pas encore accepté"
+
+msgid "Stop sharing"
+msgstr "Arrêter le partage"
+
+msgid "Add a person (type at least 3 letters)"
+msgstr "Ajouter une personne (saisissez au moins 3 lettres)"
+
+msgid "Share"
+msgstr "Partager"
+
+msgid "Could not search for people"
+msgstr "Impossible de rechercher des personnes"
+
+msgid "Could not share calendar"
+msgstr "Impossible de partager l’agenda"
+
+msgid "Could not stop sharing"
+msgstr "Impossible d’arrêter le partage"
+
+msgid "Shared with you"
+msgstr "Partagé avec vous"
+
+msgid "Leave"
+msgstr "Quitter"
+
+msgid "Shared calendar"
+msgstr "Agenda partagé"
+
+msgid "Accept"
+msgstr "Accepter"
+
+msgid "Could not update the shared calendar"
+msgstr "Impossible de mettre à jour l’agenda partagé"
+
+msgid "Search people…"
+msgstr "Rechercher des personnes…"
+
+msgid "Permission"
+msgstr "Autorisation"
+
+msgid "No one found."
+msgstr "Aucune personne trouvée."
+
+msgid "People with access"
+msgstr "Personnes ayant accès"
+
+msgid "Only you, so far."
+msgstr "Vous uniquement, pour l’instant."
+
+msgid "Done"
+msgstr "Terminé"
+
+msgid "Share with (optional)"
+msgstr "Partager avec (facultatif)"
+
+msgid "Could not share calendar with %{name}"
+msgstr "Impossible de partager l’agenda avec %{name}"

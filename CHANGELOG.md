@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Calendar sharing under Settings → Data: share a calendar with another OpenCloud user (can edit or
+  can view), also while creating it; the recipient accepts the invitation and can leave again, and
+  may give it their own name and colour. Needs Radicale 3.7 or newer with map-based sharing
+  switched on (`[sharing]`: `type = csv`, `collection_by_map = true`, `permit_create_map = true`,
+  `permit_properties_overlay = true`); without it the sharing controls stay hidden.
+
 ## [1.0.1] - 2026-11-24
 
 ### Changed
