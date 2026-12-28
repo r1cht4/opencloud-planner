@@ -26,29 +26,35 @@ update and uninstall commands are in **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 ## Screenshots
 
-| Screenshot                                                | Description                                                |
-| --------------------------------------------------------- | ---------------------------------------------------------- |
-| ![Calendar week view](docs/screenshots/calendar-week.png) | Calendar — several calendars, recurring and all-day events |
-| ![Contacts](docs/screenshots/contacts.png)                | Contacts — searchable list with a detail panel             |
-| ![Tasks](docs/screenshots/tasks.png)                      | Tasks — grouped by list, with due dates and priorities     |
+| Screenshot                                                | Description                                                                                                                       |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| ![Calendar week view](docs/screenshots/calendar-week.png) | Calendar: several calendars, recurring and all-day events                                                                         |
+| ![Contacts](docs/screenshots/contacts.png)                | Contacts: searchable list with photos and initials, detail panel on the right                                                     |
+| ![Tasks](docs/screenshots/tasks.png)                      | Tasks: grouped by list, with due dates and priorities                                                                             |
+| ![Settings data tab](docs/screenshots/settings-data.png)  | Settings: Data tab with calendar sharing, backup/restore and clean-up; more in General, Calendar, Contacts, Tasks, Sync and About |
 
-More images (settings, Files sidebar, first-run screen) are in
+More images (Sync tab, Files sidebar) are in
 **[docs/screenshots/](docs/screenshots/)**.
 
 ## Features
 
 - **Calendar**: day, week, month and list views, drag-and-drop rescheduling, recurring events,
   several calendars with their CalDAV colours, alarms, `.ics` import/export
+- **Calendar sharing**: share calendars with other OpenCloud users (can edit or can view),
+  confirmation before sending, separate My calendars/Shared with me groups, leave and rejoin
 - **Tasks**: CalDAV **VTODO** support with quick-add, due dates, priorities and open/completed
   filters
 - **Contacts**: searchable list with detail panel, `.vcf` and Google/Outlook CSV import/export,
   field-by-field duplicate merge
+- **Contact categories**: collapsible category groups per address book; categories are created,
+  renamed and deleted in the separate "Manage categories" dialog (contact toolbar), while the
+  contact form assigns existing ones
 - **Birthday calendar**: contact birthdays materialised as yearly recurring events
 - **Reminders**: browser notifications for event and task alarms, one reminder across all open tabs
 - **Settings**: stored per user as one document on the DAV server, so they follow the user to every
   device; admins can ship defaults and lock individual values
 - **Tools**: collection manager, backup and restore of all calendars and address books as one zip,
-  duplicate-event cleanup
+  duplicate-event cleanup; the Sync settings list the CalDAV/CardDAV addresses for native apps
 - **Files app integration**: Calendar, Contacts and Tasks can sit in the Files sidebar;
   **Import into calendar/contacts** in the context menu for `.ics` and `.vcf` files
 - **First-run help**: when the DAV backend is unreachable, the apps explain why and show
@@ -70,7 +76,7 @@ requests. No credentials are stored in the browser; user data stays on your serv
 ## Administration
 
 Administrators can point the app at other DAV endpoints, choose which apps are offered, set defaults
-for every user and lock settings. Everything is optional — without configuration the app works
+for every user and lock settings. Everything is optional: without configuration the app works
 against the same-origin `/caldav/` and `/carddav/` endpoints:
 
 ```yaml
@@ -107,5 +113,5 @@ release process are documented in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## Licence
 
-Apache-2.0 — see [LICENSE](LICENSE). The licences of bundled third-party code are listed in
+Apache-2.0, see [LICENSE](LICENSE). The licences of bundled third-party code are listed in
 [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).

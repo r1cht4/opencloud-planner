@@ -64,7 +64,7 @@ the Radicale container and injects the authenticated user:
 | `/.well-known/carddav` | `http://radicale:5232` | same                                                                            |
 
 `remote_user_header: X-Remote-User` means OpenCloud forwards the **user UUID**,
-not the login name — see the troubleshooting table for what that implies for URLs.
+not the login name: see the troubleshooting table for what that implies for URLs.
 
 ### 2.3 Radicale authentication (provided by `config/radicale/config`)
 
@@ -74,17 +74,36 @@ type = http_x_remote_user
 ```
 
 Radicale trusts the `X-Remote-User` header and therefore must not be reachable
-from the outside — only through the OpenCloud proxy. The compose fragment keeps
+from the outside: only through the OpenCloud proxy. The compose fragment keeps
 it on the internal `opencloud-net` network without published ports.
 
-### 2.4 Start it
+### 2.4 Enable sharing between users (Radicale 3.7+)
+
+Calendar sharing between OpenCloud users (shipped in 1.1.0, see `CHANGELOG.md`) needs Radicale
+**3.7 or newer** with map-based sharing enabled in `config/radicale/config`:
+
+```ini
+[sharing]
+type = csv
+collection_by_map = true
+permit_create_map = true
+permit_properties_overlay = true
+```
+
+Without this block the sharing controls stay hidden in the app. `type = csv` keeps the share map
+in a CSV file inside the Radicale data volume, `collection_by_map` lets recipients mount shared
+calendars, `permit_create_map` allows creating share rows, and `permit_properties_overlay` lets a
+recipient give a shared calendar their own name and colour. How leaving and re-sharing work is
+documented in [docs/ARCHITECTURE.md](ARCHITECTURE.md).
+
+### 2.5 Start it
 
 ```bash
 docker compose up -d
 docker compose ps radicale opencloud
 ```
 
-### 2.5 Verify the endpoint
+### 2.6 Verify the endpoint
 
 Pick a user and a password (an app token, see section 4, or basic auth if
 `PROXY_ENABLE_BASIC_AUTH` is on):
@@ -119,7 +138,7 @@ planner/LICENSE
 planner/THIRD-PARTY-LICENSES
 ```
 
-So you extract the archive **into** the apps folder — the `planner/`
+So you extract the archive **into** the apps folder: the `planner/`
 folder is created by the zip:
 
 ```bash
@@ -133,7 +152,7 @@ _is_ the app id).
 
 `config/opencloud/apps` is bind-mounted as the web assets apps directory
 (`docker-compose.yml`: `${OC_APPS_DIR:-./config/opencloud/apps}:/var/lib/opencloud/web/assets/apps`).
-No `apps.yaml` entry is needed — the app is discovered from its `manifest.json`.
+No `apps.yaml` entry is needed: the app is discovered from its `manifest.json`.
 
 The GitHub release page publishes three files: `planner-<version>.zip`,
 `md5sum.txt` and `sha256sum.txt` (each in the usual `<hash>  <file>` form, so
@@ -156,7 +175,7 @@ fetched instead of the cached one.
 
 A new entry **Planner** in the app menu, opening your default app (Calendar by default)
 with a sidebar for Calendar / Contacts / Tasks. On first use the app creates
-nothing by itself — the Radicale collections configured in
+nothing by itself: the Radicale collections configured in
 `config/radicale/config` (`def-calendar`, `def-addressbook`) are provisioned per
 user by Radicale.
 
@@ -224,8 +243,8 @@ and ready-to-copy `apps.yaml` examples.
 | `401 Unauthorized` from `/caldav/`                                          | wrong username/app token, revoked token, or app tokens not enabled                                        | re-create the token in the account page; check `PROXY_ENABLE_APP_AUTH: "true"` **and** `START_ADDITIONAL_SERVICES=auth-app` |
 | `403` from an external reverse proxy in front of OpenCloud                  | the proxy considers the service "protected" (no origin / missing WebSocket or DAV allowance)              | make the service public or allow `/caldav`, `/carddav`, `/.well-known/*`                                                    |
 | `502` / `503` on `/caldav/`                                                 | Radicale container is not running or crashed                                                              | `docker compose ps radicale`, `docker compose logs radicale`; check the `radicale` service is in `COMPOSE_FILE`             |
-| App shows **"DAV connection failed"**                                       | the browser cannot reach `/caldav/` / `/carddav/` (routes missing or server down)                         | repeat the `curl … PROPFIND` check from 2.5 in the same browser origin                                                      |
-| Collections appear under `/caldav/<uuid>/` instead of `/caldav/<username>/` | **by design**: OpenCloud forwards the user UUID in `X-Remote-User` and Radicale uses it as the login name | nothing to do — do not rename the folders; the app resolves paths from what the server returns                              |
+| App shows **"DAV connection failed"**                                       | the browser cannot reach `/caldav/` / `/carddav/` (routes missing or server down)                         | repeat the `curl … PROPFIND` check from 2.6 in the same browser origin                                                      |
+| Collections appear under `/caldav/<uuid>/` instead of `/caldav/<username>/` | **by design**: OpenCloud forwards the user UUID in `X-Remote-User` and Radicale uses it as the login name | nothing to do: do not rename the folders; the app resolves paths from what the server returns                               |
 | Calendars/contacts exist in another client but the app shows an empty list  | DAV URL override points at the wrong host                                                                 | remove the `caldavUrl`/`carddavUrl` override (defaults are same-origin) and reload                                          |
 | Changes from a phone do not show up immediately                             | the calendar list is cached per session/tab                                                               | reload the tab, or wait for the next sync marker refresh                                                                    |
 
@@ -270,7 +289,7 @@ docker compose restart opencloud
 That removes the web app only. **Calendar and contact data is not affected**: it
 lives in Radicale's storage volume (`radicale-data`, or
 `$RADICALE_DATA_DIR` → `/var/lib/radicale/collections`), which is independent of
-the app. Deleting the volume is the only way to remove user data — back it up
+the app. Deleting the volume is the only way to remove user data: back it up
 first if you intend to reinstall later.
 
 To remove CalDAV/CardDAV entirely, drop `radicale/radicale.yml` from

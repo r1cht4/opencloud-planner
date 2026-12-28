@@ -266,6 +266,7 @@ import { useGettext } from 'vue3-gettext'
 import { useMessages } from '@opencloud-eu/web-pkg'
 import { safePhotoSrc } from '../../composables/useContactsService'
 import { useModalA11y } from '../../composables/useModalA11y'
+import { categoryKey, sameCategory } from '../../composables/contactCategories'
 import type { Contact, ContactAddress } from '../../types'
 import '../../styles/modal.css'
 
@@ -320,9 +321,11 @@ const contactForm = ref<ContactForm>({
 
 const contactPanelRef = ref<HTMLElement | null>(null)
 const categoryToAdd = ref('')
-const availableCategories = computed(() =>
-  props.categories.filter((category) => !contactForm.value.categories.includes(category))
-)
+/** Category identity is case-insensitive (M-3): `Work` is already on the form. */
+const availableCategories = computed(() => {
+  const chosen = new Set(contactForm.value.categories.map(categoryKey))
+  return props.categories.filter((category) => !chosen.has(categoryKey(category)))
+})
 
 /**
  * The year-less part of the stored BDAY (`--04-15`). `<input type="date">`
@@ -423,13 +426,16 @@ function onSubmit() {
 
 function addCategory() {
   const category = categoryToAdd.value
-  if (!category || contactForm.value.categories.includes(category)) return
+  const alreadyChosen = contactForm.value.categories.some((entry) => sameCategory(entry, category))
+  if (!category || alreadyChosen) return
   contactForm.value.categories.push(category)
   categoryToAdd.value = ''
 }
 
 function removeCategory(category: string) {
-  contactForm.value.categories = contactForm.value.categories.filter((entry) => entry !== category)
+  contactForm.value.categories = contactForm.value.categories.filter(
+    (entry) => !sameCategory(entry, category)
+  )
 }
 
 function onPhotoSelect(e: Event) {

@@ -157,6 +157,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Only blocks with room for a second title line (`ec-event--tall`, >= 72 px,
+   tagged in `tagEventElement`) wrap; 40…71 px blocks keep one line with the
+   ellipsis (measured: a 48 px block cut the wrapped second line in half). One-line
+   blocks keep `start · title` on one row, and the month view (`.ec-day-grid`,
+   library `white-space: nowrap`) is untouched — a second line would not fit
+   either. The clamp keeps a very long title inside the block. */
+.calendar-wrapper .ec-time-grid .ec-event--tall .ec-event-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: clip;
+}
 .calendar-wrapper .ec-event--one-line {
   padding: 2px 5px;
   /* Short blocks (20…39 px, i.e. up to ~50 min at 48 px/hour) centre their
@@ -193,6 +208,15 @@
 }
 .calendar-wrapper .ec-event--block .ec-event-body {
   display: none;
+}
+
+/* Month view: the library puts time and title next to each other in one flex
+   row (`.ec-day-grid` switches `.ec-event-body` to `row`), where the smaller
+   time text sat a few pixels higher than the title because of its shorter line
+   box. Centring the row pairs them on one height. The week/day grid keeps its
+   own rules above (`ec-event--one-line`). */
+.calendar-wrapper .ec-day-grid .ec-event-body {
+  align-items: center;
 }
 
 /* Current-time line (week/day view): above the event blocks, OpenCloud error

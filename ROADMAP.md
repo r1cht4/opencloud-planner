@@ -13,8 +13,12 @@ release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Planned
 
-- **Sharing**: subscribe to external calendars by URL, share calendars and address books between
-  OpenCloud users, and CalDAV free/busy lookup.
+- **Sharing**: calendar sharing between OpenCloud users shipped in 1.1.0 (see
+  [CHANGELOG.md](CHANGELOG.md)). Still planned: subscribing to external calendars by URL, sharing
+  address books between OpenCloud users, and CalDAV free/busy lookup.
+- **Notifications**: no own bell; long-term the Planner icon in the top bar (left of the native
+  bell) becomes the central notification point for sharing invitations, later also for event
+  reminders. For now this is roadmap only.
 - **Invitations**: organising events with guests, answering invitations (`PARTSTAT`) and sending
   replies. Until then invitation data is displayed read-only and preserved verbatim.
 - **Offline and undo**: offline mode with optimistic updates and undo for deletes.

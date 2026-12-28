@@ -186,6 +186,8 @@
     <CategoryManagerDialog
       :open="categoryManagerOpen"
       :categories="managedCategories"
+      :busy="categoryBusy"
+      :progress="categoryProgress"
       :on-create="createCategory"
       :on-rename="renameCategory"
       :on-delete="deleteCategory"
@@ -230,6 +232,8 @@ const {
   categoryOptions,
   managedCategories,
   categoryManagerOpen,
+  categoryBusy,
+  categoryProgress,
   selectedAddressBook,
   selectedContact,
   initialized,

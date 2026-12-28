@@ -134,7 +134,7 @@ scripts/store-entry.mjs   adds a released version to the App Store list (used by
   namespaces, normalised to `#RRGGBB` by one helper (`colorUtils.normalizeColor`); collection discovery is
   one module (`davCollections.ts`).
 - **UIDs/URLs.** The UID inside the data is never changed. The resource name comes from `davResourceName(uid)`:
-  the UID itself when it matches `[A-Za-z0-9._@-]+`, else its SHA-256 hex — so re-imports hit the same URL and
+  the UID itself when it matches `[A-Za-z0-9._@-]+`, else its SHA-256 hex, so re-imports hit the same URL and
   report "already exists". Existing items are always addressed by their stored `href`.
 - **Never send the token elsewhere.** All DAV traffic goes through `davFetch`/`propfind`, which refuse any origin
   other than the page and the configured caldav/carddav URLs (`assertDavOrigin`).
@@ -186,7 +186,7 @@ reload }`. `update()` is optimistic plus a 500 ms debounced PROPPATCH, with a `p
 
 - `pnpm lint && pnpm check:types && pnpm exec vitest run && pnpm l10n:check && pnpm build`: what
   `.github/workflows/ci.yml` runs, and what must be green.
-  `dist/` is build output, git-ignored and rebuilt on every CI run — installs come from the release
+  `dist/` is build output, git-ignored and rebuilt on every CI run: installs come from the release
   zip, and from a clone you run `pnpm install && pnpm build`.
 - Unit tests mock `@opencloud-eu/web-pkg` per spec (see `tests/unit/settings-page.spec.ts` for the router mock
   shape). Fake timers plus a pinned clock for anything time-based.

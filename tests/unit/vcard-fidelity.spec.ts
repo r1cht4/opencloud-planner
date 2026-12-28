@@ -146,6 +146,43 @@ describe('unchanged ungrouped lines are reused verbatim', () => {
 
       expect(parseVcard(patched).categories).toEqual(['Family', 'Work', 'Friends, Neighbors'])
     })
+
+    it('treats categories case-insensitively and keeps the first-seen spelling', () => {
+      // M-3 of the PR #2 review: `Work` and `work` are the same category, so one
+      // contact never lists both. The first spelling wins, later casings are
+      // dropped — including across several CATEGORIES lines.
+      const raw = vcard([
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'UID:categories-3',
+        'FN:Category Contact',
+        'CATEGORIES:Work,work',
+        'CATEGORIES:WORK,Family',
+        'END:VCARD'
+      ])
+
+      expect(parseVcard(raw).categories).toEqual(['Work', 'Family'])
+    })
+
+    it('writes the deduplicated categories back as one CATEGORIES line', () => {
+      const raw = vcard([
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'UID:categories-4',
+        'FN:Category Contact',
+        'CATEGORIES:WORK',
+        'CATEGORIES:work',
+        'END:VCARD'
+      ])
+      const parsed = parseVcard(raw)
+      const patched = patchVcard(raw, { ...parsed, displayName: 'Updated Contact' })
+
+      expect(patched.match(/^CATEGORIES/gm)).toHaveLength(1)
+      // One line, one spelling: the lower-case duplicate is not written back.
+      expect(patched.split('\r\n').filter((line) => line.startsWith('CATEGORIES'))).toEqual([
+        'CATEGORIES:WORK'
+      ])
+    })
   })
 
   it('still reuses Apple grouped lines (regression of the item-group logic)', () => {

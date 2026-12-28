@@ -44,6 +44,11 @@ OPENCLOUD_URL=https://host.docker.internal:9200 OPENCLOUD_USERNAME=admin OPENCLO
   pnpm test:e2e
 ```
 
+Known coverage gap: calendar sharing (Settings → Data) has no automated e2e spec yet. The flow
+needs two users and a Radicale with map-based sharing enabled (the `[sharing]` block in
+`dev/docker/radicale/config`), so invite/accept/leave/rejoin is currently covered by unit tests
+(`tests/unit/sharing*.spec.ts`) and manual verification against a live instance only.
+
 ## Rules for a pull request
 
 - **No behaviour change without a reason, and no unreviewed behaviour change**: describe what users

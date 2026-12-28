@@ -83,6 +83,16 @@
    the 8px inside each block made two short cards look like separate pages. */
 .settings-blocks--column {
   gap: 10px;
+  /* The base group wraps. In a column whose height comes from the settings grid
+     (live: 172.75px) the wrapping made the flex layout stretch the cards to fill
+     the line: the "Duplicate events" card was 105px tall with 64px of content, so
+     41px of empty space sat between its button row and "Duplicate contacts".
+     Stacked, wrapping is never wanted — without it every card keeps its content
+     height and the cards are separated by this gap alone. A rule on the card
+     itself cannot fix that (verified live: height/block-size/flex-basis/align-self
+     on the card change nothing). Scoped: only Data → Clean up uses this class. */
+  flex-wrap: nowrap;
+  align-content: start;
 }
 
 .settings-blocks--column > .settings-block {

@@ -584,6 +584,10 @@ msgstr "Nom de la catégorie"
 msgid "Create"
 msgstr "Créer"
 
+#: src/components/contacts/CategoryManagerDialog.vue:36
+msgid "Updating %{done} of %{total} contacts"
+msgstr "Mise à jour de %{done} sur %{total} contacts"
+
 #: src/components/contacts/CategoryManagerDialog.vue:29
 msgid "No categories yet."
 msgstr "Aucune catégorie pour le moment."

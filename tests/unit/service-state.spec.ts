@@ -265,18 +265,12 @@ ${collections}
     )
   })
 
-  it('still creates the first-run default calendar when only task lists exist', async () => {
-    // Documents the behaviour of the auto-create fallback *with* the filter: a
-    // user whose only collections are VTODO lists looks like "no calendar", so
-    // the first-run default calendar is created. Product decision (maintainer):
-    // that is intended — the decision is "keep the behaviour", not "only count
-    // raw <calendar/> collections". The pin below therefore stays.
-    const propfind = stubDiscovery(collection('/caldav/user-1/tasks/', 'Tasks', ['VTODO']))
+  /** Count the MKCOL writes the auto-create fallback would send. */
+  function trackCreations(propfind: ReturnType<typeof stubDiscovery>): string[] {
     const created: string[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-        // The fallback creates the collection with MKCOL (see useCollections).
         if (init?.method === 'MKCOL') {
           created.push(String(url))
           return new Response('', { status: 201 })
@@ -284,6 +278,31 @@ ${collections}
         return propfind(url, init)
       })
     )
+    return created
+  }
+
+  it('does not create a calendar when the user only has task lists', async () => {
+    // The auto-create fallback looks at the unfiltered discovery: having VTODO
+    // lists means the account is set up, so opening Settings → Data must not
+    // write an empty default calendar onto the server (user decision, Option B).
+    const created = trackCreations(
+      stubDiscovery(
+        [
+          collection('/caldav/user-1/tasks/', 'Tasks', ['VTODO']),
+          collection('/caldav/user-1/team-tasks-share/', 'Team Tasks (Mary)', ['VTODO'])
+        ].join('\n')
+      )
+    )
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars()
+
+    expect(calendars).toEqual([])
+    expect(created).toEqual([])
+  })
+
+  it('creates the first-run default calendar when there is no collection at all', async () => {
+    const created = trackCreations(stubDiscovery(''))
 
     const { fetchCalendars } = useCalendarService()
     const calendars = await fetchCalendars()
@@ -292,6 +311,17 @@ ${collections}
       'http://localhost:3000/caldav/user-1/default-calendar/'
     ])
     expect(created).toEqual(['http://localhost:3000/caldav/user-1/default-calendar/'])
+  })
+
+  it('leaves the auto-create alone when the caller opts out', async () => {
+    // Background consumers pass `{ autoCreate: false }` (see useCalendarService).
+    const created = trackCreations(stubDiscovery(''))
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars({ autoCreate: false })
+
+    expect(calendars).toEqual([])
+    expect(created).toEqual([])
   })
 })
 

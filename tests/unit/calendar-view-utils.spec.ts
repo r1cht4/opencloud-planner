@@ -22,6 +22,7 @@ import {
   ONE_LINE_MIN_HEIGHT,
   STACK_THRESHOLD,
   tagEventElement,
+  TALL_WRAP_MIN_HEIGHT,
   toEcEvents,
   TWO_LINE_MIN_HEIGHT
 } from '../../src/composables/calendarViewUtils'
@@ -237,6 +238,45 @@ describe('grid density modes (height → content)', () => {
     expect(el.className).toBe('ec-event')
   })
 
+  it('tags only blocks with room for a second title line as `ec-event--tall`', () => {
+    // User feedback: wrapping the title in 1 h blocks cut the second line in half.
+    // From TALL_WRAP_MIN_HEIGHT (72 px = range time + 2 x 21 px line box + padding)
+    // a second line really fits, so only those blocks wrap.
+    const el = document.createElement('div')
+    el.className = 'ec-event'
+    const time = document.createElement('span')
+    time.className = 'ec-event-time'
+    el.appendChild(time)
+
+    const setHeight = (px: number) =>
+      Object.defineProperty(el, 'clientHeight', { value: px, configurable: true })
+
+    // 1 h block: two lines of content, but only room for one title line.
+    setHeight(48)
+    tagEventElement(el, true)
+    expect(el.classList.contains('ec-event--two-line')).toBe(true)
+    expect(el.classList.contains('ec-event--tall')).toBe(false)
+
+    setHeight(TALL_WRAP_MIN_HEIGHT - 1)
+    tagEventElement(el, true)
+    expect(el.classList.contains('ec-event--tall')).toBe(false)
+
+    setHeight(TALL_WRAP_MIN_HEIGHT)
+    tagEventElement(el, true)
+    expect(el.classList.contains('ec-event--two-line')).toBe(true)
+    expect(el.classList.contains('ec-event--tall')).toBe(true)
+
+    // Short blocks never wrap.
+    setHeight(24)
+    tagEventElement(el, true)
+    expect(el.classList.contains('ec-event--one-line')).toBe(true)
+    expect(el.classList.contains('ec-event--tall')).toBe(false)
+
+    // …and the tag goes away outside the time grid.
+    tagEventElement(el, false)
+    expect(el.className).toBe('ec-event')
+  })
+
   it('does not tag events without a time line (all-day) or outside the time grid', () => {
     const el = document.createElement('div')
     el.className = 'ec-event'
@@ -266,6 +306,27 @@ describe('grid density modes (height → content)', () => {
     // The tall mode must NOT be centred — it starts its range line at the top.
     const twoLine = /\.calendar-wrapper \.ec-event--two-line\s*\{([^}]*)\}/.exec(css)
     expect(twoLine?.[1] ?? '').not.toMatch(/align-items:\s*center/)
+  })
+
+  it('wraps the title only in blocks tagged `ec-event--tall`', () => {
+    // User feedback: titles of long events were cut with an ellipsis although the
+    // block had room for a second line. The wrap is scoped to the tall class, so
+    // 40…71 px blocks keep the ellipsis (a 48 px block cut the line in half).
+    const css = readFileSync('src/styles/calendar-grid.css', 'utf8')
+    const tall =
+      /\.calendar-wrapper \.ec-time-grid \.ec-event--tall \.ec-event-title\s*\{([^}]*)\}/.exec(css)
+
+    expect(tall).not.toBeNull()
+    expect(tall![1]).toMatch(/white-space:\s*normal/)
+    expect(tall![1]).toMatch(/-webkit-line-clamp:\s*2/)
+
+    // No wrap rule on the plain density classes: both keep `nowrap` + ellipsis.
+    expect(css).not.toMatch(/\.ec-time-grid \.ec-event--two-line \.ec-event-title\s*\{/)
+    expect(css).not.toMatch(
+      /\.ec-time-grid \.ec-event--one-line \.ec-event-title\s*\{[^}]*white-space:\s*normal/
+    )
+    const month = /\.ec-day-grid \.ec-event-body\s*\{([^}]*)\}/.exec(css)
+    expect(month?.[1] ?? '').not.toMatch(/white-space:\s*normal/)
   })
 })
 

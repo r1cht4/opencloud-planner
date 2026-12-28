@@ -153,6 +153,14 @@ export function mergeRefreshedEvents(
  */
 export const TWO_LINE_MIN_HEIGHT = 40
 export const ONE_LINE_MIN_HEIGHT = 20
+/**
+ * From here a block also has room for a *second title line* under the range
+ * time: 13 px time + 2 x 21 px line box + 6 px padding ≈ 61, rounded up to 72 so
+ * only blocks that really fit (>= 1.5 h at 48 px/h) wrap. Between 40 and 71 px
+ * the title stays on one line with the ellipsis (measured: a 48 px block cut a
+ * wrapped second line in half).
+ */
+export const TALL_WRAP_MIN_HEIGHT = 72
 
 export type EventDensityMode = 'two-line' | 'one-line' | 'block'
 
@@ -221,7 +229,14 @@ export function eventBlockHtml(title: string, rangeText: string, startText: stri
  */
 export function tagEventElement(el: HTMLElement | null | undefined, isTimeGrid: boolean): void {
   if (!el) return
-  el.classList.remove('ec-event--two-line', 'ec-event--one-line', 'ec-event--block')
+  el.classList.remove(
+    'ec-event--two-line',
+    'ec-event--one-line',
+    'ec-event--block',
+    'ec-event--tall'
+  )
   if (!isTimeGrid || !el.querySelector('.ec-event-time')) return
   el.classList.add(`ec-event--${eventDensityMode(el.clientHeight)}`)
+  // Only these blocks may wrap the title onto a second line (see the CSS).
+  if (el.clientHeight >= TALL_WRAP_MIN_HEIGHT) el.classList.add('ec-event--tall')
 }

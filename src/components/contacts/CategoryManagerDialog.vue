@@ -7,6 +7,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-manager-title"
+        :aria-busy="busy"
       >
         <h2 id="category-manager-title" class="modal-title">
           {{ $gettext('Manage categories') }}
@@ -20,10 +21,25 @@
             :placeholder="$gettext('Category name')"
             label-hidden
           />
-          <oc-button appearance="outline" submit="submit" :disabled="!newCategory.trim()">
+          <oc-button appearance="outline" submit="submit" :disabled="busy || !newCategory.trim()">
             {{ $gettext('Create') }}
           </oc-button>
         </form>
+
+        <!-- A rename/delete writes one contact after another; the counter keeps a
+             long operation from looking frozen. Plain text on purpose: a live
+             region would announce every single contact (`aria-busy` on the panel
+             already reports the state). -->
+        <p v-if="busy" class="category-progress">
+          {{
+            progress
+              ? $gettext('Updating %{done} of %{total} contacts', {
+                  done: progress.done,
+                  total: progress.total
+                })
+              : $gettext('Saving…')
+          }}
+        </p>
 
         <p v-if="!categories.length" class="empty-categories">
           {{ $gettext('No categories yet.') }}
@@ -42,12 +58,18 @@
                 </span>
               </span>
               <div class="category-actions">
-                <button type="button" class="text-action" @click="startRename(category.name)">
+                <button
+                  type="button"
+                  class="text-action"
+                  :disabled="busy"
+                  @click="startRename(category.name)"
+                >
                   {{ $gettext('Rename') }}
                 </button>
                 <button
                   type="button"
                   class="text-action delete-action"
+                  :disabled="busy"
                   @click="confirming = category.name"
                 >
                   {{ $gettext('Delete') }}
@@ -58,6 +80,7 @@
                 <button
                   type="button"
                   class="text-action delete-action"
+                  :disabled="busy"
                   @click="remove(category.name)"
                 >
                   {{ $gettext('Confirm') }}
@@ -69,7 +92,7 @@
             </template>
             <form v-else class="rename-row" @submit.prevent="saveRename(category.name)">
               <oc-text-input v-model="renamedValue" :label="$gettext('Category name')" />
-              <button type="submit" class="text-action" :disabled="!renamedValue.trim()">
+              <button type="submit" class="text-action" :disabled="busy || !renamedValue.trim()">
                 {{ $gettext('Save') }}
               </button>
               <button type="button" class="text-action" @click="renaming = ''">
@@ -101,6 +124,10 @@ defineOptions({ name: 'CategoryManagerDialog' })
 const props = defineProps<{
   open: boolean
   categories: Array<{ name: string; count: number }>
+  /** True while a create/rename/delete runs — every action button is disabled. */
+  busy?: boolean
+  /** Contacts the running edit has written, for the progress line. */
+  progress?: { done: number; total: number } | null
   onCreate: (name: string) => Promise<boolean>
   onRename: (oldName: string, newName: string) => Promise<boolean>
   onDelete: (name: string) => Promise<boolean>
@@ -201,6 +228,7 @@ async function remove(name: string) {
   font-weight: 500;
 }
 .category-count,
+.category-progress,
 .empty-categories {
   color: var(--oc-role-on-surface-variant, #40484c);
   font-size: 0.75rem;

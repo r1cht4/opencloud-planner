@@ -22,6 +22,12 @@ import { isConflictErrorMessage, mapDavError } from './davErrorMessages'
 import { flushSettingsSave, useSettings } from '../settings/settingsStore'
 import { contactListLabel, sortContactsForDisplay } from '../settings/contactList'
 import { avatarColor, contactInitials } from './contactAvatar'
+import {
+  categoryKey,
+  contactHasCategory,
+  sameCategory,
+  uniqueCategories
+} from './contactCategories'
 import { existingCollectionUrl } from '../settings/collectionDefaults'
 import type { AddressBook, Contact } from '../types'
 
@@ -57,6 +63,10 @@ export interface ContactsViewState {
   categoryOptions: Ref<string[]>
   managedCategories: Ref<Array<{ name: string; count: number }>>
   categoryManagerOpen: Ref<boolean>
+  /** True while a create/rename/delete runs (disables the dialog's buttons). */
+  categoryBusy: Ref<boolean>
+  /** Contacts the running edit has written so far, `null` when idle. */
+  categoryProgress: Ref<{ done: number; total: number } | null>
   selectedAddressBook: Ref<AddressBook | null>
   selectedContact: Ref<Contact | null>
   initialized: Ref<boolean>
@@ -120,23 +130,47 @@ export function useContactsView(): ContactsViewState {
     sortContactsForDisplay(filteredContacts.value, settings.value.contacts.sortBy)
   )
   const groupByCategory = ref(false)
+  /**
+   * Known categories of the visible address book: the per-book catalog first
+   * (it is what the user created deliberately, so its spelling wins), then every
+   * category any loaded contact carries. Identity is case-insensitive — `Work`
+   * and `work` are one entry, showing the first-seen casing (M-3).
+   */
   const categoryOptions = computed(() => {
     const bookUrl = selectedAddressBook.value?.url
     const catalog = bookUrl ? (settings.value.contacts.categoryCatalog[bookUrl] ?? []) : []
-    return [
-      ...new Set([
-        ...catalog,
-        ...contacts.value.flatMap((contact) => contact.categories ?? []).filter(Boolean)
-      ])
-    ].sort((a, b) => a.localeCompare(b))
+    return uniqueCategories([
+      ...catalog,
+      ...contacts.value.flatMap((contact) => contact.categories ?? [])
+    ]).sort((a, b) => a.localeCompare(b))
   })
 
   const uncategorizedCategoryKey = '\u0000uncategorized'
+  /**
+   * Collapsed groups, keyed by {@link categoryKey} — **not** by the display
+   * name. Category identity is case-insensitive (M-3), so the first-seen casing
+   * of a name can change between two computations of `categoryOptions` (a sync
+   * poll that delivers `work` before `Work`, a catalog edit): keyed by the raw
+   * name, the new spelling looked like a brand-new category and re-collapsed a
+   * group the user had opened. `categoryKey` is idempotent and leaves the
+   * `\u0000`-prefixed sentinel untouched, so both key spaces share one array.
+   */
   const collapsedCategories = ref<string[]>([uncategorizedCategoryKey])
+  /**
+   * Every category starts **collapsed**, but only a *newly appeared* one: an
+   * expand/collapse click must survive the next recomputation of the list
+   * (finding H-1 — re-adding all categories on every change collapsed the group
+   * the user had just opened whenever the settings or the contacts changed).
+   * "Newly appeared" is decided on the case-insensitive key, so a pure casing
+   * flip is not a new category.
+   */
   watch(
     categoryOptions,
-    (categories) => {
-      collapsedCategories.value = [...new Set([...collapsedCategories.value, ...categories])]
+    (categories, previous) => {
+      const known = new Set((previous ?? []).map(categoryKey))
+      const fresh = categories.map(categoryKey).filter((category) => !known.has(category))
+      if (!fresh.length) return
+      collapsedCategories.value = [...new Set([...collapsedCategories.value, ...fresh])]
     },
     { immediate: true }
   )
@@ -144,7 +178,7 @@ export function useContactsView(): ContactsViewState {
   const managedCategories = computed(() =>
     categoryOptions.value.map((name) => ({
       name,
-      count: contacts.value.filter((contact) => contact.categories?.includes(name)).length
+      count: contacts.value.filter((contact) => contactHasCategory(contact, name)).length
     }))
   )
 
@@ -152,9 +186,13 @@ export function useContactsView(): ContactsViewState {
     const visible = displayContacts.value
     const query = searchQuery.value.trim()
     const groups = categoryOptions.value.map((name) => ({
-      key: name,
+      // The identity of a category is case-insensitive (M-3), so the group key
+      // is the canonical form: `Work` and `work` are the same group, and the key
+      // stays stable when the first-seen casing flips. `name` keeps the casing
+      // the user sees.
+      key: categoryKey(name),
       name,
-      contacts: visible.filter((contact) => contact.categories?.includes(name))
+      contacts: visible.filter((contact) => contactHasCategory(contact, name))
     }))
     const uncategorized = visible.filter((contact) => !contact.categories?.length)
     if (uncategorized.length) {
@@ -169,7 +207,11 @@ export function useContactsView(): ContactsViewState {
     return groups
       .filter((group) => group.contacts.length > 0 || !query)
       .map((group) => {
-        const collapsed = collapsedCategories.value.includes(group.key)
+        // Compared on the key space of `collapsedCategories` (`categoryKey` is
+        // idempotent, so the uncategorized sentinel passes through unchanged).
+        // Comparing `group.name` would use the *display* casing — and the
+        // translated "Uncategorized" label — and miss the stored key.
+        const collapsed = collapsedCategories.value.includes(categoryKey(group.key))
         const rows = collapsed ? [] : group.contacts.map((contact) => ({ contact, index: index++ }))
         return { key: group.key, name: group.name, count: group.contacts.length, rows, collapsed }
       })
@@ -321,9 +363,13 @@ export function useContactsView(): ContactsViewState {
   }
 
   function toggleCategory(name: string) {
-    collapsedCategories.value = collapsedCategories.value.includes(name)
-      ? collapsedCategories.value.filter((entry) => entry !== name)
-      : [...collapsedCategories.value, name]
+    // `name` arrives as the group key from the template; `categoryKey` is
+    // idempotent, so a raw category name works as well. Using the key keeps the
+    // click effective for `Work` and `work` alike.
+    const key = categoryKey(name)
+    collapsedCategories.value = collapsedCategories.value.includes(key)
+      ? collapsedCategories.value.filter((entry) => entry !== key)
+      : [...collapsedCategories.value, key]
   }
 
   function setGroupByCategory(grouped: boolean) {
@@ -338,8 +384,33 @@ export function useContactsView(): ContactsViewState {
     categoryManagerOpen.value = false
   }
 
-  async function saveCategoryCatalog(categories: string[]): Promise<boolean> {
-    const bookUrl = selectedAddressBook.value?.url
+  /** True while a category edit holds the (serialised) write path. */
+  const categoryBusy = ref(false)
+  /** `{ done, total }` of the contacts the running edit has already written. */
+  const categoryProgress = ref<{ done: number; total: number } | null>(null)
+
+  /**
+   * Run one category edit at a time: a double click on Save/Confirm would
+   * otherwise start a second pass over the same contacts (L-4). The dialog
+   * disables its buttons while busy; this guard also covers the composable's
+   * own API (keyboard, retries).
+   */
+  async function runCategoryEdit(edit: () => Promise<boolean>): Promise<boolean> {
+    if (categoryBusy.value) return false
+    categoryBusy.value = true
+    categoryProgress.value = null
+    try {
+      return await edit()
+    } finally {
+      categoryBusy.value = false
+      categoryProgress.value = null
+    }
+  }
+
+  async function saveCategoryCatalog(
+    bookUrl: string | undefined,
+    categories: string[]
+  ): Promise<boolean> {
     if (!bookUrl) return false
     const settingPath = 'contacts.categoryCatalog'
     if (isLocked(settingPath)) {
@@ -348,8 +419,10 @@ export function useContactsView(): ContactsViewState {
     }
 
     const nextCatalog = { ...settings.value.contacts.categoryCatalog }
-    const uniqueCategories = [...new Set(categories.map((name) => name.trim()).filter(Boolean))]
-    if (uniqueCategories.length) nextCatalog[bookUrl] = uniqueCategories
+    // `Work` and `work` are one category (M-3), so the catalog stores a single
+    // spelling — the first one in `categories`, i.e. the oldest known casing.
+    const unique = uniqueCategories(categories.map((name) => name.trim()))
+    if (unique.length) nextCatalog[bookUrl] = unique
     else delete nextCatalog[bookUrl]
 
     update(settingPath, nextCatalog)
@@ -366,21 +439,31 @@ export function useContactsView(): ContactsViewState {
 
   function categoryAlreadyExists(name: string, except?: string): boolean {
     return categoryOptions.value.some(
-      (category) => category !== except && category.toLowerCase() === name.toLowerCase()
+      (category) => !(except && sameCategory(category, except)) && sameCategory(category, name)
     )
   }
 
+  /**
+   * Apply `transform` to the category list of every contact that carries `name`
+   * (in any casing, M-3) and report the progress to the manager dialog (L-4).
+   *
+   * `bookUrl` is the address book the edit started in: the user can switch books
+   * while the N PUTs run, and only that book needs the refresh (L-2).
+   */
   async function updateCategoryOnContacts(
+    bookUrl: string | undefined,
     name: string,
     transform: (categories: string[]) => string[]
   ): Promise<boolean> {
-    const affected = contacts.value.filter((contact) => contact.categories?.includes(name))
+    const affected = contacts.value.filter((contact) => contactHasCategory(contact, name))
+    let done = 0
+    categoryProgress.value = affected.length ? { done, total: affected.length } : null
     let allUpdated = true
     for (const contact of affected) {
-      const categories = transform(contact.categories ?? [])
+      const categories = uniqueCategories(transform(contact.categories ?? []))
       const ok = await updateContact({
         ...contact,
-        categories: categories.length ? [...new Set(categories)] : undefined
+        categories: categories.length ? categories : undefined
       })
       if (!ok) {
         allUpdated = false
@@ -389,8 +472,10 @@ export function useContactsView(): ContactsViewState {
             mapDavError(error.value, $gettext) ?? $gettext('Failed to update contact categories')
         })
       }
+      done += 1
+      categoryProgress.value = { done, total: affected.length }
     }
-    if (affected.length) {
+    if (affected.length && selectedAddressBook.value?.url === bookUrl) {
       await refreshSelectedAddressBook()
       await markOwnWrite()
     }
@@ -407,8 +492,15 @@ export function useContactsView(): ContactsViewState {
       showErrorMessage({ title: $gettext('A category with this name already exists') })
       return false
     }
-    const saved = await saveCategoryCatalog([...categoryOptions.value, normalized])
-    if (saved) showMessage({ title: $gettext('Category created') })
+    // Snapshot book + known categories before the first await: both belong to the
+    // book the user is looking at now (L-2).
+    const bookUrl = selectedAddressBook.value?.url
+    const known = [...categoryOptions.value]
+    const saved = await runCategoryEdit(async () => {
+      const written = await saveCategoryCatalog(bookUrl, [...known, normalized])
+      if (written) showMessage({ title: $gettext('Category created') })
+      return written
+    })
     return saved
   }
 
@@ -423,28 +515,43 @@ export function useContactsView(): ContactsViewState {
       showErrorMessage({ title: $gettext('A category with this name already exists') })
       return false
     }
-    const updated = await updateCategoryOnContacts(oldName, (categories) =>
-      categories.map((category) => (category === oldName ? normalized : category))
-    )
-    if (!updated) return false
+    // Snapshot book + known categories before the first await: the user can
+    // switch address books while the contact PUTs run (L-2).
+    const bookUrl = selectedAddressBook.value?.url
+    const known = [...categoryOptions.value]
+    const saved = await runCategoryEdit(async () => {
+      // Case-insensitive match, so a contact storing `work` is renamed too (M-3).
+      const updated = await updateCategoryOnContacts(bookUrl, oldName, (categories) =>
+        categories.map((category) => (sameCategory(category, oldName) ? normalized : category))
+      )
+      if (!updated) return false
 
-    const next = categoryOptions.value.filter((category) => category !== oldName)
-    next.push(normalized)
-    const saved = await saveCategoryCatalog(next)
-    if (saved) showMessage({ title: $gettext('Category renamed') })
+      const next = known.filter((category) => !sameCategory(category, oldName))
+      next.push(normalized)
+      const written = await saveCategoryCatalog(bookUrl, next)
+      if (written) showMessage({ title: $gettext('Category renamed') })
+      return written
+    })
     return saved
   }
 
   async function deleteCategory(name: string): Promise<boolean> {
-    const updated = await updateCategoryOnContacts(name, (categories) =>
-      categories.filter((category) => category !== name)
-    )
-    if (!updated) return false
+    // Snapshot book + known categories before the first await (L-2).
+    const bookUrl = selectedAddressBook.value?.url
+    const known = [...categoryOptions.value]
+    const saved = await runCategoryEdit(async () => {
+      const updated = await updateCategoryOnContacts(bookUrl, name, (categories) =>
+        categories.filter((category) => !sameCategory(category, name))
+      )
+      if (!updated) return false
 
-    const saved = await saveCategoryCatalog(
-      categoryOptions.value.filter((category) => category !== name)
-    )
-    if (saved) showMessage({ title: $gettext('Category deleted') })
+      const written = await saveCategoryCatalog(
+        bookUrl,
+        known.filter((category) => !sameCategory(category, name))
+      )
+      if (written) showMessage({ title: $gettext('Category deleted') })
+      return written
+    })
     return saved
   }
 
@@ -535,6 +642,8 @@ export function useContactsView(): ContactsViewState {
     categoryOptions,
     managedCategories,
     categoryManagerOpen,
+    categoryBusy,
+    categoryProgress,
     selectedAddressBook,
     selectedContact,
     initialized,

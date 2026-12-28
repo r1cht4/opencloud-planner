@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 const messages: string[] = []
@@ -91,6 +93,10 @@ function vtodo(uid: string, summary: string, extra: string[] = []): string {
 
 const OVERDUE_ICS = vtodo('overdue-1', 'Ship the overdue report', ['DUE;VALUE=DATE:20200101'])
 const UNDATED_ICS = vtodo('undated-1', 'Someday maybe')
+// Priority fixtures (RFC 5545: 1–4 = high, 5 = medium, 6–9 = low).
+const HIGH_ICS = vtodo('high-1', 'Ship the release', ['PRIORITY:1'])
+const MEDIUM_ICS = vtodo('medium-1', 'Plan the sprint', ['PRIORITY:5'])
+const LOW_ICS = vtodo('low-1', 'Tidy the backlog', ['PRIORITY:9'])
 const DONE_ICS = vtodo('done-1', 'Already finished', [
   'DUE;VALUE=DATE:20200102',
   'STATUS:COMPLETED',
@@ -123,7 +129,33 @@ interface Call {
   body: string
 }
 
-function stubFetch() {
+/** Same shape as `reportXml`, but with one task per priority level plus the
+ *  overdue one, so the badge colours can be checked side by side. */
+function reportWith(reportEntries: { uid: string; etag: string; data: string }[]): string {
+  return `<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+${reportEntries
+  .map(
+    (r) => `  <d:response>
+    <d:href>${CAL_TASKS}${r.uid}.ics</d:href>
+    <d:propstat>
+      <d:prop><d:getetag>${r.etag}</d:getetag><c:calendar-data>${r.data}</c:calendar-data></d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>`
+  )
+  .join('\n')}
+</d:multistatus>`
+}
+
+const priorityReportXml = reportWith([
+  { uid: 'overdue-1', etag: '"e1"', data: OVERDUE_ICS },
+  { uid: 'high-1', etag: '"e4"', data: HIGH_ICS },
+  { uid: 'medium-1', etag: '"e5"', data: MEDIUM_ICS },
+  { uid: 'low-1', etag: '"e6"', data: LOW_ICS }
+])
+
+function stubFetch(report: string = reportXml) {
   const calls: Call[] = []
   vi.stubGlobal(
     'fetch',
@@ -142,7 +174,7 @@ function stubFetch() {
       if (method === 'PROPFIND') {
         return respond(207, body.includes('current-user-principal') ? principalXml : calendarsXml)
       }
-      if (method === 'REPORT') return respond(207, reportXml)
+      if (method === 'REPORT') return respond(207, report)
       if (method === 'PUT') {
         // Status/ETag only — the view re-parses its own document on the next load.
         return respond(201, '', { ETag: '"etag-new"' })
@@ -235,6 +267,58 @@ describe('Tasks view', () => {
     expect(badges).toHaveLength(1)
     expect(badges[0].text()).toBe('Overdue')
     expect(view.findAll('.task-due.is-overdue')).toHaveLength(1)
+  })
+
+  it('colours the priority badge by level ("High" rose, medium/low neutral)', async () => {
+    stubFetch(priorityReportXml)
+    const view = mountView()
+    wrapper = view
+    await waitForRows(view, 4)
+
+    // One badge per level, still carrying the plain `.task-badge` base class.
+    const high = view.findAll('.task-badge--high')
+    expect(high).toHaveLength(1)
+    expect(high[0].text()).toBe('High')
+    expect(high[0].classes()).toContain('task-badge')
+
+    const medium = view.findAll('.task-badge--medium')
+    const low = view.findAll('.task-badge--low')
+    expect(medium.map((b) => b.text())).toEqual(['Medium'])
+    expect(low.map((b) => b.text())).toEqual(['Low'])
+    // Only "High" gets the rose tint; medium/low keep the neutral pill.
+    expect(medium[0].classes()).not.toContain('task-badge--high')
+    expect(low[0].classes()).not.toContain('task-badge--high')
+
+    // The overdue badge stays its own tone, next to (not merged with) priority.
+    const overdue = view.findAll('.task-badge--overdue')
+    expect(overdue.map((b) => b.text())).toEqual(['Overdue'])
+    expect(overdue[0].classes()).not.toContain('task-badge--high')
+
+    // A task without a priority shows no priority badge at all.
+    const row = view.findAll('.task-row').find((r) => r.text().includes('Ship the overdue report'))!
+    expect(row.findAll('.task-badge--high')).toHaveLength(0)
+  })
+
+  it('keeps the "High" tint weaker than the overdue badge (CSS pin)', () => {
+    // Rose tint of the error role on the surface role: token-based, so the dark
+    // theme gets its own readable tint; deliberately NOT the filled
+    // `--oc-role-error-container` of `.task-badge--overdue`, so a task with both
+    // badges stays readable (user decision: variant A).
+    const source = readFileSync('src/views/Tasks.vue', 'utf8')
+    const rule = /\.task-badge--high\s*\{([^}]*)\}/.exec(source)
+
+    expect(rule).not.toBeNull()
+    const body = rule![1]
+    expect(body).toMatch(/color-mix\(/)
+    expect(body).toMatch(/in oklab/)
+    expect(body).toMatch(/var\(--oc-role-error, #ba1a1a\) 14%/)
+    expect(body).toMatch(/var\(--oc-role-surface, #fbfcfe\)/)
+    expect(body).toMatch(/color:\s*var\(--oc-role-error, #ba1a1a\)/)
+    expect(body).not.toMatch(/--oc-role-error-container/)
+
+    // The base pill and the overdue tone stay as they are.
+    expect(/\.task-badge\s*\{[^}]*--oc-role-surface-container/.test(source)).toBe(true)
+    expect(/\.task-badge--overdue\s*\{[^}]*--oc-role-error-container/.test(source)).toBe(true)
   })
 
   it('filters to completed tasks', async () => {

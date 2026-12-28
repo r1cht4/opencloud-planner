@@ -190,14 +190,14 @@ export function useCalendarService() {
         })
       }
 
-      // Auto-create a default calendar if none exist (opt-out for background
-      // consumers, see above). This counts calendars only, so a user whose
-      // collections are all VTODO lists (task lists) still gets one — product
-      // decision (maintainer): the default calendar is intentionally
-      // auto-created even when only task lists exist, so the calendar app is
-      // never empty on first run. Not to be "fixed" into a raw-collection
-      // check without a new decision.
-      if (cals.length === 0 && options.autoCreate !== false) {
+      // Auto-create a default calendar only when the user has no collection at
+      // all (opt-out for background consumers, see above). This looks at the
+      // *unfiltered* discovery on purpose: a user whose collections are all
+      // VTODO lists (task lists, own or shared) has their setup done and must
+      // not get an empty calendar written onto the server just by opening
+      // Settings → Data. The task lists stay reachable in the Tasks app, and a
+      // calendar can be created through the normal "Add calendar" flow.
+      if (discovered.length === 0 && options.autoCreate !== false) {
         const calUrl = `${state.principalUrl}default-calendar/`
         await createCollection(calUrl, 'calendar', 'Calendar')
         cals.push({

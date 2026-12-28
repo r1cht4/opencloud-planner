@@ -73,6 +73,8 @@ export interface TasksViewState {
   isOverdue: (task: Task) => boolean
   formatDue: (due: string) => string
   priorityLabel: (priority: number) => string
+  /** Level of an RFC 5545 PRIORITY value — drives the badge tone in the view. */
+  priorityLevelOf: (priority: number) => PriorityLevel
   toggleComplete: (task: Task) => Promise<void>
   openCreateDialog: () => void
   openEditDialog: (task: Task) => void
@@ -422,6 +424,8 @@ export function useTasksView(): TasksViewState {
     isOverdue,
     formatDue,
     priorityLabel,
+    // Level ('high' | 'medium' | 'low' | 'none') for the badge tone in the view.
+    priorityLevelOf,
     toggleComplete,
     openCreateDialog,
     openEditDialog,
