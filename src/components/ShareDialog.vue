@@ -13,7 +13,7 @@
           {{ $gettext('Share "%{name}"', { name: calendar.displayName }) }}
         </h2>
 
-        <PeoplePicker :exclude="excluded" :disabled="busy" @pick="add" />
+        <PeoplePicker ref="picker" :exclude="excluded" :disabled="busy" @pick="add" />
 
         <h3 class="section">{{ $gettext('People with access') }}</h3>
         <p v-if="!shares.length" class="hint">{{ $gettext('Only you, so far.') }}</p>
@@ -27,7 +27,7 @@
               </span>
             </span>
             <span v-if="!isAccepted(share)" class="pending">{{
-              $gettext('Not accepted yet')
+              $gettext('Invitation pending')
             }}</span>
             <oc-button
               appearance="raw"
@@ -53,12 +53,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { useMessages, useUserStore } from '@opencloud-eu/web-pkg'
+import { useMessages, useModals, useUserStore } from '@opencloud-eu/web-pkg'
 import {
-  createShare,
   isAccepted,
   personName,
   removeShare,
+  shareCalendar,
   type Person,
   type Share,
   type SharingContext
@@ -79,9 +79,12 @@ const emit = defineEmits<{ close: []; changed: [] }>()
 
 const { $gettext } = useGettext()
 const { showErrorMessage } = useMessages()
+const { dispatchModal } = useModals()
 const userStore = useUserStore()
 
 const panel = ref<HTMLElement | null>(null)
+/** The picker, so a confirmed share can clear the search box (see `pick()`). */
+const picker = ref<{ clearSearch: () => void } | null>(null)
 const busy = ref(false)
 const names = ref<Record<string, string>>({})
 
@@ -110,28 +113,70 @@ async function run(action: () => Promise<void>, failure: string) {
   } catch (err) {
     console.warn('[planner] sharing failed:', err)
     showErrorMessage({ title: failure })
+    // Re-thrown so the caller decides what a failure means. Inside the
+    // confirmation modal the rejected `onConfirm` keeps the modal open (the
+    // platform closes it only after a resolved promise), so the dialog does not
+    // look like a success when the share never happened; `remove()` swallows it
+    // below, where the toast above is already the whole feedback.
+    throw err
   } finally {
     busy.value = false
   }
 }
 
+/**
+ * A pick is only a request: `createShare` hands the calendar over (and mails an
+ * invitation), so one mis-click must not do it. The confirmation names the
+ * calendar, the recipient and the right that is granted (browser feedback: "bevor
+ * man einen Kalender teilt, eine Bestätigung").
+ */
 function add(person: Person, canEdit: boolean) {
-  names.value[person.id] = person.displayName
-  return run(
-    () =>
-      createShare(
-        props.context,
-        props.calendar,
-        person.id,
-        canEdit,
-        userStore.user?.displayName ?? ''
-      ),
-    $gettext('Could not share calendar')
-  )
+  dispatchModal({
+    title: $gettext('Share calendar'),
+    message: $gettext(
+      'Do you want to share the calendar "%{name}" with %{person} (%{permission})?',
+      {
+        name: props.calendar.displayName,
+        person: person.displayName,
+        permission: canEdit ? $gettext('Can edit') : $gettext('Can view')
+      }
+    ),
+    confirmText: $gettext('Share'),
+    async onConfirm() {
+      // Cached up front, so the new row never falls back to the raw user id
+      // while `personName()` is still resolving.
+      names.value[person.id] = person.displayName
+      // Awaited so the modal shows its spinner until the share is created; a
+      // rejection (see `run()`) keeps the modal open.
+      // `shareCalendar`, not `createShare`: a recipient who left keeps their
+      // share row, so re-sharing answers 409 — the wrapper removes that row and
+      // creates it again (F4).
+      await run(
+        () =>
+          shareCalendar(
+            props.context,
+            props.calendar,
+            person.id,
+            canEdit,
+            userStore.user?.displayName ?? '',
+            props.shares
+          ),
+        $gettext('Could not share calendar')
+      )
+      // Only a share that actually happened clears the search: a cancelled or
+      // failed confirmation has to keep the term the user typed.
+      picker.value?.clearSearch()
+    }
+  })
 }
 
-function remove(share: Share) {
-  return run(() => removeShare(props.context, share), $gettext('Could not stop sharing'))
+async function remove(share: Share) {
+  // Nothing to keep open here — the error toast is the whole feedback, so the
+  // rejection `run()` re-throws stops at this boundary instead of surfacing as
+  // an unhandled promise rejection.
+  await run(() => removeShare(props.context, share), $gettext('Could not stop sharing')).catch(
+    () => {}
+  )
 }
 </script>
 
@@ -139,7 +184,10 @@ function remove(share: Share) {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  /* One step below the platform modals (`--z-index-modal`): the "Share calendar?"
+     confirmation is dispatched as one of those and has to sit on top of this
+     dialog, not behind it. */
+  z-index: calc(var(--z-index-modal, 9999) - 1);
   display: flex;
   align-items: center;
   justify-content: center;

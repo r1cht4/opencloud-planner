@@ -79,6 +79,16 @@
   flex: 0 0 auto;
 }
 
+/* Only the stacked group (Data → Clean up) is tightened: the 16px row gap and
+   the 8px inside each block made two short cards look like separate pages. */
+.settings-blocks--column {
+  gap: 10px;
+}
+
+.settings-blocks--column > .settings-block {
+  gap: 6px;
+}
+
 .settings-block {
   display: flex;
   flex-direction: column;
@@ -88,6 +98,13 @@
 }
 
 .settings-block-title {
+  /* The host base stylesheet gives `p` a `margin-block`, which was *added* to the
+     6-8px flex gap of the block: every card title sat ~8px lower than the gap
+     asked for, and the space under the last row of the card above looked twice
+     as large (live measurement: 12px gap + 8px margin = 20px before a card
+     title). Zeroing it makes the block gaps the whole spacing — same fix as
+     `.settings-section-title` above. */
+  margin: 0;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--oc-role-on-surface, #191c1d);

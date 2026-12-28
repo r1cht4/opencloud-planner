@@ -25,6 +25,12 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(', ')
 
+/**
+ * Root element of a platform modal (`OcModal`) dispatched through `useModals`,
+ * e.g. the "Share calendar?" confirmation that opens on top of the share dialog.
+ */
+const PLATFORM_MODAL_SELECTOR = '.oc-modal-background'
+
 export function useModalA11y(
   panelRef: Ref<HTMLElement | null>,
   isOpen: Ref<boolean>,
@@ -41,6 +47,10 @@ export function useModalA11y(
 
   function onKeydown(e: KeyboardEvent): void {
     if (!isOpen.value) return
+    // A dialog can be covered by a platform modal that was dispatched from it.
+    // That modal owns the keyboard: trapping focus here (or closing on Escape)
+    // would pull keystrokes back into the covered panel.
+    if (document.querySelector(PLATFORM_MODAL_SELECTOR)) return
 
     if (e.key === 'Escape') {
       e.preventDefault()

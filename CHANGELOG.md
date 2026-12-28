@@ -14,6 +14,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   may give it their own name and colour. Needs Radicale 3.7 or newer with map-based sharing
   switched on (`[sharing]`: `type = csv`, `collection_by_map = true`, `permit_create_map = true`,
   `permit_properties_overlay = true`); without it the sharing controls stay hidden.
+- Sharing asks before it sends: picking a person opens a confirmation that names the calendar, the
+  recipient and the permission ("Can edit" or "Can view"); the invite goes out only on "Share". Own
+  and shared calendars are listed in separate groups, "My calendars" and "Shared with me".
+- A calendar you left is no longer offered again as a pending invitation: it is listed under
+  "Left calendars" with a "Rejoin" button. Leaving only flips flags on the share row (the recipient
+  cannot delete it, and the row is indistinguishable from a fresh invitation), so this browser
+  remembers the decision locally, keyed by the share row. "Invitation pending" is the one wording
+  for an unaccepted share.
 
 ### Fixed
 
@@ -34,6 +42,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   marker and are still left untouched (issue #4c). Note: zones written by
   Planner ≤ 1.0.1 also have no marker and are treated as foreign — they are
   kept as-is until the event is next saved with the new version.
+- A failed share no longer looks like a success: the error message is shown and the confirmation
+  stays open (a rejected `onConfirm`), so the share can be retried.
+- Re-sharing a calendar with someone who left it no longer reports a 409 conflict: the leftover share
+  row is removed and created again, which sends a fresh invitation.
+- Cancelling the share confirmation keeps the name you searched for in the people picker instead of
+  clearing the box, so it does not have to be typed again.
 
 ## [1.0.1] - 2026-11-24
 
@@ -50,7 +64,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Primary buttons and selection states use OpenCloud's own colours instead of purple.
 - Settings: cards are clearly separated in dark mode, headings are spaced evenly, selects without a
   gear take the full width, the Navigation row has its own hint, the collapsed "Clean up" card says
-  what it holds, and Devices lists the server address for apps with auto-discovery.
+  what it holds, and Sync lists the server address for apps with auto-discovery.
 
 ### Fixed
 

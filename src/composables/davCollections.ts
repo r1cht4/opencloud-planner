@@ -122,6 +122,16 @@ export function parseSupportedComponents(scope: Element): string[] {
 }
 
 /**
+ * Component a collection must accept to be listed in the Calendar app.
+ *
+ * CalDAV has no separate resourcetype for tasks: every collection is a
+ * `<calendar/>`, and VEVENT vs VTODO is only the
+ * `supported-calendar-component-set`. Both services that build a calendar list
+ * (events and tasks) filter on this, so the constant lives next to the parser.
+ */
+export const EVENT_COMPONENT = 'VEVENT'
+
+/**
  * Does a collection accept `component` (e.g. `VTODO`)?
  *
  * An absent or empty `supported-calendar-component-set` means "server default",

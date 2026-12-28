@@ -41,7 +41,7 @@
 
       <SettingsSection
         v-else-if="activeSection === 'devices'"
-        :title="$gettext('Connect your devices')"
+        :title="$gettext('Connect your apps')"
         :hint="
           $gettext(
             'Sync your calendars and contacts with native apps on your phone or desktop using these addresses.'
@@ -66,7 +66,7 @@
  * Seven tabs, each a small grid of group cards (see `SettingsSection.vue` and
  * `SettingsRow.vue`) instead of one long page: General (apps, navigation, format,
  * reminders), Calendar, Contacts + Birthdays, Tasks, Data (collections,
- * import/export, backup, clean up), Devices (native clients) and About (status).
+ * import/export, backup, clean up), Sync (native clients) and About (status).
  * Only the active tab is rendered.
  *
  * There is **no Back button** here — the in-app sidebar carries "Back to OpenCloud"
@@ -126,7 +126,9 @@ function sectionLabel(id: SettingsSectionId): string {
     case 'data':
       return $gettext('Data')
     case 'devices':
-      return $gettext('Devices')
+      // "Devices" promised device management, but the tab only lists the
+      // CalDAV/CardDAV addresses for native apps (user decision: "Sync").
+      return $gettext('Sync')
     case 'about':
       return $gettext('About')
   }

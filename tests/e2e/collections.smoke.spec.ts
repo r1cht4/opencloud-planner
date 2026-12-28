@@ -26,7 +26,7 @@ test.describe('Tools collection manager', () => {
     const card = dataPanel.locator('.collections-card')
     await expect(card).toBeVisible()
 
-    // The native-client URLs live in their own Devices tab.
+    // The native-client URLs live in their own "Sync" tab.
     await page.locator('[role="tab"][data-section="devices"]').click()
     await expect(page.locator('.connect-card')).toContainText(/CalDAV/i)
     await page.locator('[role="tab"][data-section="data"]').click()

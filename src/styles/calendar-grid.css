@@ -159,6 +159,13 @@
 }
 .calendar-wrapper .ec-event--one-line {
   padding: 2px 5px;
+  /* Short blocks (20…39 px, i.e. up to ~50 min at 48 px/hour) centre their
+     single text row vertically: measured, the row used to sit at the top
+     (title 2 px from the top, 6 px from the bottom of a 24 px block). Taller
+     blocks keep the top alignment — the two-line mode starts its content at
+     the top on purpose, and the mode comes from the same measured class, so
+     this never touches them (user decision after browser feedback). */
+  align-items: center;
 }
 .calendar-wrapper .ec-event--one-line .ec-event-body {
   flex-direction: row;

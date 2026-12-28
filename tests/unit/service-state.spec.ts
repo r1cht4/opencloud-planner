@@ -182,6 +182,119 @@ describe('useContactsService – loading/error under parallel fetches', () => {
   })
 })
 
+/**
+ * CalDAV has no resourcetype for "task list": a VTODO-only collection is a
+ * `<calendar/>` like any other and differs only in
+ * `supported-calendar-component-set`. The calendar list must therefore keep it
+ * out (owner side *and* shared/mapped copies), while an absent set means the
+ * server default (Radicale: VEVENT+VTODO+VJOURNAL) and has to stay.
+ */
+describe('fetchCalendars – VTODO-only collections are not calendars', () => {
+  /** `componentSet` null = the property is missing entirely (server default). */
+  function collection(href: string, displayName: string, componentSet: string[] | null): string {
+    const set =
+      componentSet === null
+        ? ''
+        : `\n                <cs:supported-calendar-component-set>${componentSet
+            .map((name) => `<cs:comp name="${name}"/>`)
+            .join('')}</cs:supported-calendar-component-set>`
+    return `            <d:response>
+              <d:href>${href}</d:href>
+              <d:propstat>
+                <d:prop>
+                  <d:resourcetype><d:collection/><cs:calendar/></d:resourcetype>
+                  <d:displayname>${displayName}</d:displayname>${set}
+                </d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status>
+              </d:propstat>
+            </d:response>`
+  }
+
+  function stubDiscovery(collections: string) {
+    const propfind = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const requestUrl = String(url)
+      if (init?.method === 'PROPFIND' && requestUrl === CAL_DAV)
+        return xmlResponse(principalXml('caldav'))
+      if (init?.method === 'PROPFIND' && requestUrl === 'http://localhost:3000/caldav/user-1/') {
+        return xmlResponse(
+          `<?xml version="1.0"?>
+          <d:multistatus xmlns:d="DAV:" xmlns:cs="urn:ietf:params:xml:ns:caldav">
+${collections}
+          </d:multistatus>`
+        )
+      }
+      return new Response('', { status: 500 })
+    })
+    vi.stubGlobal('fetch', propfind)
+    return propfind
+  }
+
+  it('keeps VEVENT-capable and "server default" collections, drops VTODO-only ones', async () => {
+    stubDiscovery(
+      [
+        collection('/caldav/user-1/personal/', 'Personal', ['VEVENT']),
+        // Owner-side task list (the case the user hit in Settings).
+        collection('/caldav/user-1/tasks/', 'Tasks', ['VTODO']),
+        // Shared VTODO list: a mapped collection under the same home, same wire shape.
+        collection('/caldav/user-1/team-tasks-share/', 'Team Tasks (Mary)', ['VTODO']),
+        // Shared VEVENT calendar: must stay.
+        collection('/caldav/user-1/team-share/', 'Team (Ann)', ['VEVENT']),
+        // Mixed lists accept events too.
+        collection('/caldav/user-1/mixed/', 'Mixed', ['VEVENT', 'VTODO']),
+        // Absent component set = server default (VEVENT+VTODO+VJOURNAL): keep it,
+        // otherwise calendars disappear on servers that omit the property.
+        collection('/caldav/user-1/legacy/', 'Legacy', null)
+      ].join('\n')
+    )
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars()
+
+    expect(calendars.map((cal) => cal.displayName).sort()).toEqual([
+      'Legacy',
+      'Mixed',
+      'Personal',
+      'Team (Ann)'
+    ])
+    // Explicitly: neither the own nor the shared task list is a calendar.
+    expect(calendars.map((cal) => cal.url)).not.toContain(
+      'http://localhost:3000/caldav/user-1/tasks/'
+    )
+    expect(calendars.map((cal) => cal.url)).not.toContain(
+      'http://localhost:3000/caldav/user-1/team-tasks-share/'
+    )
+  })
+
+  it('still creates the first-run default calendar when only task lists exist', async () => {
+    // Documents the behaviour of the auto-create fallback *with* the filter: a
+    // user whose only collections are VTODO lists looks like "no calendar", so
+    // the first-run default calendar is created. Product decision (maintainer):
+    // that is intended — the decision is "keep the behaviour", not "only count
+    // raw <calendar/> collections". The pin below therefore stays.
+    const propfind = stubDiscovery(collection('/caldav/user-1/tasks/', 'Tasks', ['VTODO']))
+    const created: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        // The fallback creates the collection with MKCOL (see useCollections).
+        if (init?.method === 'MKCOL') {
+          created.push(String(url))
+          return new Response('', { status: 201 })
+        }
+        return propfind(url, init)
+      })
+    )
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars()
+
+    expect(calendars.map((cal) => cal.url)).toEqual([
+      'http://localhost:3000/caldav/user-1/default-calendar/'
+    ])
+    expect(created).toEqual(['http://localhost:3000/caldav/user-1/default-calendar/'])
+  })
+})
+
 describe('fetchCalendars – colours from the Apple iCal namespace', () => {
   it('requests calendar-color in both namespaces and normalises the value', async () => {
     const propfind = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {

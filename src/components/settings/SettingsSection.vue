@@ -53,7 +53,7 @@ defineProps<{
   hint?: string
   /** Anchor id (also used for the heading id); optional for plain groups. */
   id?: string
-  /** Span both grid columns (devices, bulk import/export, collections). */
+  /** Span both grid columns (sync setup, bulk import/export, collections). */
   wide?: boolean
   /** Render as a `<details>` that is collapsed by default. */
   collapsible?: boolean
@@ -115,7 +115,9 @@ defineProps<{
 
 .settings-section-summary {
   display: flex;
-  align-items: flex-start;
+  /* Centred, so the chevron lines up with a two-line heading+hint block instead
+     of hanging off its first line. */
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   list-style: none;
@@ -130,6 +132,39 @@ defineProps<{
   outline: 2px solid var(--oc-role-secondary, #20434f);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* Collapsed, the card is stretched to the height of its grid neighbour (see
+   Settings.vue). The heading stays where it always was — at the top — and the
+   hint moves to the bottom end of the box, so the stretched height is filled
+   instead of leaving an empty strip under the text (user decision after browser
+   feedback; centring the whole summary moved the heading down, which was not
+   wanted). `gap: 0` drops the gap the hidden body would still contribute.
+   Opened, summary and body stay related (12px instead of the 16px group gap). */
+.settings-section--collapsible:not([open]) {
+  gap: 0;
+}
+
+/* The heading block has to take the card's height for `space-between` below to
+   reach the bottom: a `justify-content` on the summary alone would only spread
+   the heading block and the chevron horizontally. */
+.settings-section--collapsible:not([open]) .settings-section-summary {
+  flex: 1;
+  align-items: stretch;
+}
+
+/* Title at the top, hint at the bottom end of the stretched box. */
+.settings-section--collapsible:not([open]) .settings-section-heading {
+  justify-content: space-between;
+}
+
+/* The chevron stays centred instead of being stretched over the whole height. */
+.settings-section--collapsible:not([open]) .settings-section-chevron {
+  align-self: center;
+}
+
+.settings-section--collapsible[open] {
+  gap: 12px;
 }
 
 .settings-section-chevron {

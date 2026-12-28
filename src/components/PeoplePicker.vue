@@ -8,7 +8,7 @@
           type="search"
           :placeholder="$gettext('Search people…')"
           :aria-label="$gettext('Add a person (type at least 3 letters)')"
-          @input="search"
+          @input="onSearchInput"
           @keydown.enter.prevent
         />
       </label>
@@ -44,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useMessages } from '@opencloud-eu/web-pkg'
 import { searchPeople, type Person } from '../composables/sharing'
@@ -72,12 +72,24 @@ const noMatch = computed(
   () => searched.value !== '' && searched.value === term.value.trim() && !found.value.length
 )
 
+/**
+ * A pick is only a *request* to share (the caller asks for confirmation first),
+ * so the search box is left alone here: closing or cancelling that confirmation
+ * must not force the user to type the search again. The caller clears it with
+ * `clearSearch()` once the share actually went through.
+ */
 function pick(person: Person) {
   emit('pick', person, canEdit.value)
+}
+
+/** Empty the search box once a pick was accepted (`ShareDialog`, `CollectionsCard`). */
+function clearSearch() {
   term.value = ''
   found.value = []
   searched.value = ''
 }
+
+defineExpose({ clearSearch })
 
 async function search() {
   const query = term.value.trim()
@@ -97,6 +109,35 @@ async function search() {
     showErrorMessage({ title: $gettext('Could not search for people') })
   }
 }
+
+/** How long typing pauses before a Graph user search is sent. */
+const SEARCH_DEBOUNCE_MS = 300
+let debounceTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * One search per typing pause instead of one per keystroke: every keystroke
+ * would otherwise be a `users?$search=` request. A term that is too short is
+ * cleared at once, so no stale result list lingers for the debounce delay.
+ */
+function onSearchInput() {
+  if (debounceTimer !== undefined) clearTimeout(debounceTimer)
+  if (term.value.trim().length < 3) {
+    debounceTimer = undefined
+    found.value = []
+    searched.value = ''
+    return
+  }
+  debounceTimer = setTimeout(() => {
+    debounceTimer = undefined
+    void search()
+  }, SEARCH_DEBOUNCE_MS)
+}
+
+// A pending timer must not fire after the picker is gone (dialog closed).
+onBeforeUnmount(() => {
+  if (debounceTimer !== undefined) clearTimeout(debounceTimer)
+  debounceTimer = undefined
+})
 </script>
 
 <style scoped>

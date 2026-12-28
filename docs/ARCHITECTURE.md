@@ -19,7 +19,11 @@ Product decisions:
 - Settings are opened with a ⚙ button in each app header. There is no second sidebar, and Tools live inside Settings.
 - Radicale only (what OpenCloud ships). Nothing is hardcoded, and it must work for any user on any install
   ("store-ready").
-- No sharing between users yet. User-driven sharing is the documented future step.
+- Sharing between users goes through Radicale's map-based sharing API (`/.sharing/v1/`, `src/composables/sharing.ts`);
+  the browser is the only actor, there is no server-side component of ours. Leaving a shared calendar is a flag
+  pair on the share row (`EnabledByUser`/`HiddenByUser`) that the recipient cannot delete and that looks exactly
+  like a fresh invitation, so the recipient's browser remembers "left" per share row in `localStorage`, and the
+  owner repairs the resulting 409 on re-share by deleting the row and creating it again.
 - Browser reminders (Notification API, toast fallback).
 - License Apache-2.0. Follows the official `opencloud-eu/web-extensions` release conventions.
 
@@ -171,7 +175,7 @@ reload }`. `update()` is optimistic plus a 500 ms debounced PROPPATCH, with a `p
   and prunes orphans, and never prunes when any address book failed to load.
 - **Tools** (inside Settings → Tools):
   - collections manager
-  - "Connect your devices" (DAV URLs, link to OpenCloud's app-token page)
+  - sync setup, titled "Connect your apps" (DAV URLs, link to OpenCloud's app-token page)
   - import/export
   - backup zip + restore
   - Google CSV import/export for contacts

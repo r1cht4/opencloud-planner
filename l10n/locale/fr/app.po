@@ -2088,8 +2088,8 @@ msgid "Your settings could not be saved."
 msgstr "Vos paramètres n'ont pas pu être enregistrés."
 
 #: src/views/Settings.vue:44
-msgid "Connect your devices"
-msgstr "Connecter vos appareils"
+msgid "Connect your apps"
+msgstr "Connecter vos applications"
 
 #: src/views/Settings.vue:46
 msgid ""
@@ -2112,8 +2112,8 @@ msgid "Data"
 msgstr "Données"
 
 #: src/views/Settings.vue:129
-msgid "Devices"
-msgstr "Appareils"
+msgid "Sync"
+msgstr "Synchronisation"
 
 #: src/views/Settings.vue:131
 msgid "About"
@@ -2170,8 +2170,8 @@ msgstr "Peut modifier"
 msgid "Can view"
 msgstr "Peut consulter"
 
-msgid "Not accepted yet"
-msgstr "Pas encore accepté"
+msgid "Invitation pending"
+msgstr "Invitation en attente"
 
 msgid "Stop sharing"
 msgstr "Arrêter le partage"
@@ -2190,9 +2190,6 @@ msgstr "Impossible de partager l’agenda"
 
 msgid "Could not stop sharing"
 msgstr "Impossible d’arrêter le partage"
-
-msgid "Shared with you"
-msgstr "Partagé avec vous"
 
 msgid "Leave"
 msgstr "Quitter"
@@ -2229,3 +2226,27 @@ msgstr "Partager avec (facultatif)"
 
 msgid "Could not share calendar with %{name}"
 msgstr "Impossible de partager l’agenda avec %{name}"
+
+#: src/components/CollectionsCard.vue:360
+msgid "My calendars"
+msgstr "Mes calendriers"
+
+#: src/components/CollectionsCard.vue:361
+msgid "Shared with me"
+msgstr "Partagés avec moi"
+
+#: src/components/ShareDialog.vue:127
+msgid "Share calendar"
+msgstr "Partager l’agenda"
+
+#: src/components/ShareDialog.vue:129
+msgid "Do you want to share the calendar \"%{name}\" with %{person} (%{permission})?"
+msgstr "Voulez-vous partager l’agenda « %{name} » avec %{person} (%{permission}) ?"
+
+#: src/components/CollectionsCard.vue:110
+msgid "Left calendars"
+msgstr "Agendas quittés"
+
+#: src/components/CollectionsCard.vue:118
+msgid "Rejoin"
+msgstr "Rejoindre"

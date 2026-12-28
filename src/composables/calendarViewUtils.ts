@@ -173,6 +173,33 @@ export function escapeHtml(value: string): string {
 }
 
 /**
+ * The range separator of a time label — an en or em dash, with whatever
+ * whitespace CLDR put around it (German/en-GB/es write `11:00–12:00`, en-US and
+ * fr write `11:00 – 12:00` with *thin* spaces, which look like none at all in a
+ * 10 px label). Deliberately no `g` flag: a label holds exactly one separator,
+ * so nothing else in the string is touched.
+ *
+ * Not included: `~`/`～` (Japanese `9時00分～10時00分` writes the separator
+ * without spaces on purpose) and the minus/hyphen.
+ */
+export const RANGE_DASH = /\s*[\u2013\u2014]\s*/u
+
+/**
+ * Give the range separator of a library time label plain spaces —
+ * `09:00–10:00 Uhr` → `09:00 – 10:00 Uhr`.
+ *
+ * Only the separator changes: colons, units ("Uhr", "分") and the AM/PM of a
+ * 12 h locale stay as CLDR produced them, so there is no "9:00 AM – 10:00 AM"
+ * doubling. The input is the library's own `info.timeText`, built from the
+ * already-clipped chunk, so multi-day events keep their per-column ranges
+ * (`22:00–00:00` / `00:00–08:00`) and a zero-duration or start-only label
+ * (no dash in the string) passes through unchanged.
+ */
+export function normalizeRangeSeparator(text: string): string {
+  return text.replace(RANGE_DASH, ' – ')
+}
+
+/**
  * Content of a timed event block in the time grid (`eventContent` hook): the
  * range time and the start-only time are both rendered and the density mode
  * (CSS class set after measuring) decides which one is visible — the one-line

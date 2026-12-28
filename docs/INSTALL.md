@@ -200,7 +200,7 @@ need an **app token** per device.
    | Thunderbird     | `https://<host>/caldav/` and `https://<host>/carddav/`                                                | username + app token |
    | iOS / macOS     | Settings → Calendar/Contacts → Accounts → Other → Add CalDAV/CardDAV account, server `https://<host>` | username + app token |
 
-The app's **Tools → Connect your devices** page shows the exact URLs and copies
+The app's **Settings → Sync** tab ("Connect your apps") shows the exact URLs and copies
 them to the clipboard.
 
 ---

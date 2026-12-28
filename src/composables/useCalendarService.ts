@@ -10,7 +10,7 @@
 import { computed, ref, type Ref } from 'vue'
 import { useDAVClient, davFetch, davResourceName } from './useDAVClient'
 import { davPropData, davPropText, parseMultistatus } from './davXml'
-import { discoverCollections } from './davCollections'
+import { discoverCollections, EVENT_COMPONENT, supportsComponent } from './davCollections'
 import { DEFAULT_CALENDAR_COLOR, normalizeColor } from './colorUtils'
 import { parseIcsToEvent } from '../ics/vevent'
 import { buildIcs, patchIcs } from '../ics/icsPatch'
@@ -166,18 +166,37 @@ export function useCalendarService() {
       // <calendar/> resourcetype come back.
       const discovered = await discoverCollections('calendar', state.principalUrl, { origin })
 
-      // Colour case and fallback stay with this service: the calendar chips and
-      // event blocks paint upper-case `#RRGGBB` (see normalizeDavColor).
-      const cals: CalendarCollection[] = discovered.map((collection) => ({
-        url: collection.url,
-        displayName: collection.displayName || 'Calendar',
-        color: normalizeDavColor(collection.colorRaw),
-        description: collection.description,
-        ctag: collection.ctag
-      }))
+      // Only collections that accept VEVENT are calendars. A VTODO-only list —
+      // personal or shared with the user — is a task list: CalDAV marks it with
+      // the same `<calendar/>` resourcetype and differs only in
+      // `supported-calendar-component-set`, so the component set is the only
+      // thing that tells them apart. Filtering here (not in the views) covers
+      // every consumer of this list: the calendar chips, Settings → Data and with
+      // them the "My calendars"/"Shared with me" groups.
+      // An absent set means "server default", which `supportsComponent` accepts
+      // (Radicale answers VEVENT+VTODO+VJOURNAL) — a naive `includes('VEVENT')`
+      // would hide calendars on servers that omit the property.
+      const cals: CalendarCollection[] = []
+      for (const collection of discovered) {
+        if (!supportsComponent(collection, EVENT_COMPONENT)) continue
+        // Colour case and fallback stay with this service: the calendar chips
+        // and event blocks paint upper-case `#RRGGBB` (see normalizeDavColor).
+        cals.push({
+          url: collection.url,
+          displayName: collection.displayName || 'Calendar',
+          color: normalizeDavColor(collection.colorRaw),
+          description: collection.description,
+          ctag: collection.ctag
+        })
+      }
 
       // Auto-create a default calendar if none exist (opt-out for background
-      // consumers, see above).
+      // consumers, see above). This counts calendars only, so a user whose
+      // collections are all VTODO lists (task lists) still gets one — product
+      // decision (maintainer): the default calendar is intentionally
+      // auto-created even when only task lists exist, so the calendar app is
+      // never empty on first run. Not to be "fixed" into a raw-collection
+      // check without a new decision.
       if (cals.length === 0 && options.autoCreate !== false) {
         const calUrl = `${state.principalUrl}default-calendar/`
         await createCollection(calUrl, 'calendar', 'Calendar')

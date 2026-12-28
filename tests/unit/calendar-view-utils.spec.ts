@@ -4,6 +4,8 @@
  * Covers the @event-calendar mapping (colour, all-day detection, drag gating,
  * "+N" clustering), birthday detection and the loaded-window maths.
  */
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -16,6 +18,7 @@ import {
   isBirthdayEvent,
   isTimeGridView,
   mergeRefreshedEvents,
+  normalizeRangeSeparator,
   ONE_LINE_MIN_HEIGHT,
   STACK_THRESHOLD,
   tagEventElement,
@@ -246,6 +249,70 @@ describe('grid density modes (height → content)', () => {
     expect(isTimeGridView({ type: 'dayGridMonth' })).toBe(false)
     expect(isTimeGridView(null)).toBe(false)
     expect(isTimeGridView({})).toBe(false)
+  })
+
+  it('centres the text of one-line blocks only (short events)', () => {
+    // User feedback: in a 30 min block the text stuck to the top (measured on
+    // the live instance: title 2 px from the top, 6 px from the bottom of a
+    // 24 px block). The fix is one rule on the measured density class, so tall
+    // (two-line) blocks keep their top alignment.
+    const css = readFileSync('src/styles/calendar-grid.css', 'utf8')
+    const rule = /\.calendar-wrapper \.ec-event--one-line\s*\{([^}]*)\}/.exec(css)
+
+    expect(rule).not.toBeNull()
+    expect(rule![1]).toMatch(/align-items:\s*center/)
+    expect(rule![1]).toMatch(/padding:\s*2px 5px/)
+
+    // The tall mode must NOT be centred — it starts its range line at the top.
+    const twoLine = /\.calendar-wrapper \.ec-event--two-line\s*\{([^}]*)\}/.exec(css)
+    expect(twoLine?.[1] ?? '').not.toMatch(/align-items:\s*center/)
+  })
+})
+
+describe('normalizeRangeSeparator (time-grid range label)', () => {
+  // The raw label is what the grid library renders — `Intl.DateTimeFormat …
+  // .formatRange` with CLDR data, so the fixtures are generated here instead of
+  // hard-coding the locale's separator characters.
+  const range = (locale: string, from: Date, to: Date) =>
+    new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).formatRange(from, to)
+  const at = (h: number, m = 0) => new Date(2024, 4, 6, h, m)
+
+  it('de-DE: spaces the dash and keeps the "Uhr" unit', () => {
+    const raw = range('de-DE', at(9), at(10))
+    expect(raw).toBe('09:00\u201310:00 Uhr')
+    expect(normalizeRangeSeparator(raw)).toBe('09:00 – 10:00 Uhr')
+  })
+
+  it('en-GB: spaces the dash', () => {
+    expect(normalizeRangeSeparator(range('en-GB', at(9), at(10)))).toBe('09:00 – 10:00')
+  })
+
+  it('en-US: normalises CLDR thin spaces without duplicating AM/PM', () => {
+    // CLDR elides the shared meridiem and puts it behind a narrow no-break
+    // space (U+202F) — that stays, only the dash between the times is widened.
+    expect(normalizeRangeSeparator(range('en-US', at(9), at(10)))).toBe('9:00 – 10:00\u202fAM')
+    // Two different meridiems keep their own, separated by the spaced dash.
+    expect(normalizeRangeSeparator(range('en-US', at(11), at(13)))).toBe(
+      '11:00\u202fAM – 1:00\u202fPM'
+    )
+  })
+
+  it('ja-JP: leaves the unspaced full-width tilde alone', () => {
+    // `9時00分～10時00分` — Japanese writes the separator without spaces, and the
+    // "分" of the start time is glued to it in the CLDR data.
+    const raw = range('ja-JP', at(9), at(10))
+    expect(normalizeRangeSeparator(raw)).toBe(raw)
+    expect(raw).toContain('\uFF5E')
+  })
+
+  it('passes labels without a separator through (zero duration, start only)', () => {
+    const single = new Intl.DateTimeFormat('en-GB', {
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(at(13))
+    expect(single).toBe('13:00')
+    expect(normalizeRangeSeparator(single)).toBe('13:00')
+    expect(normalizeRangeSeparator('')).toBe('')
   })
 })
 

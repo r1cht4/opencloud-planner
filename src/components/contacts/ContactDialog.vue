@@ -413,7 +413,9 @@ function onPhotoSelect(e: Event) {
 /* Overlay/panel/form primitives live in `src/styles/modal.css`; this dialog
    keeps its form layout and the sticky action bar. */
 .modal-overlay {
-  z-index: 9999;
+  /* One step below the platform modals (`--z-index-modal`): a confirmation
+     dispatched through `useModals` has to sit on top of this overlay. */
+  z-index: calc(var(--z-index-modal, 9999) - 1);
 }
 
 .modal-title {
@@ -484,8 +486,11 @@ function onPhotoSelect(e: Event) {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  margin-top: 28px;
-  margin-left: 6px;
+  /* User feedback: the dashed circle sat too far right and too high next to the
+     name fields — 4px further left and 8px further down lines it up with the
+     first text field's input box. */
+  margin-top: 36px;
+  margin-left: 2px;
 }
 .photo-avatar-label {
   cursor: pointer;

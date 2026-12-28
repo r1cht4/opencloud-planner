@@ -128,13 +128,34 @@ export async function setCollectionColor(url: string, color: string): Promise<vo
 }
 
 /**
+ * A DAV request that failed with an HTTP status the caller may have to branch
+ * on (409: a calendar is still shared, so Radicale refuses to delete it).
+ */
+export class DavStatusError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+    this.name = 'DavStatusError'
+  }
+}
+
+/** The HTTP status of a failed request, or null for any other error. */
+export function davStatusOf(err: unknown): number | null {
+  return err instanceof DavStatusError ? err.status : null
+}
+
+/**
  * Delete a whole collection. No If-Match: collections carry no usable ETag in
  * Radicale. A 404 counts as success — the collection is gone either way.
+ * Radicale answers 409 while a calendar is still shared; the caller has to
+ * remove the shares first and retry (see CollectionsCard).
  */
 export async function deleteCollection(url: string): Promise<void> {
   const resp = await davFetch(url, { method: 'DELETE' })
   if (!resp.ok && resp.status !== 404) {
-    throw new Error(`DELETE ${url} failed: ${resp.status}`)
+    throw new DavStatusError(`DELETE ${url} failed: ${resp.status}`, resp.status)
   }
 }
 
