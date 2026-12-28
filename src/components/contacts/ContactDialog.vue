@@ -187,11 +187,48 @@
           </fieldset>
 
           <div class="form-row">
-            <oc-text-input
-              v-model="contactForm.categories"
-              :label="$gettext('Categories')"
-              :placeholder="$gettext('e.g. Family, Work')"
-            />
+            <div class="form-group category-editor">
+              <label class="form-label">{{ $gettext('Categories') }}</label>
+              <div v-if="contactForm.categories.length" class="selected-categories">
+                <span
+                  v-for="category in contactForm.categories"
+                  :key="category"
+                  class="category-chip"
+                >
+                  {{ category }}
+                  <button
+                    type="button"
+                    :aria-label="$gettext('Remove category %{category}', { category })"
+                    @click="removeCategory(category)"
+                  >
+                    <oc-icon name="close" size="small" />
+                  </button>
+                </span>
+              </div>
+              <div class="category-add-row">
+                <select
+                  v-model="categoryToAdd"
+                  class="form-input category-select"
+                  :aria-label="$gettext('Select a category')"
+                >
+                  <option value="">{{ $gettext('Select a category') }}</option>
+                  <option v-for="category in availableCategories" :key="category" :value="category">
+                    {{ category }}
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  class="category-add-button"
+                  :disabled="!categoryToAdd"
+                  @click="addCategory"
+                >
+                  {{ $gettext('Add') }}
+                </button>
+              </div>
+              <p v-if="!availableCategories.length" class="form-hint">
+                {{ $gettext('Create categories using Manage categories.') }}
+              </p>
+            </div>
             <div class="form-group">
               <label class="form-label">{{ $gettext('Birthday') }}</label>
               <input v-model="contactForm.birthday" type="date" class="form-input" />
@@ -238,6 +275,7 @@ const props = defineProps<{
   open: boolean
   editMode: boolean
   contact: Contact | null
+  categories: string[]
 }>()
 
 const emit = defineEmits<{
@@ -257,7 +295,7 @@ type ContactForm = {
   organization: string
   title: string
   notes: string
-  categories: string
+  categories: string[]
   birthday: string
   photo: string
 }
@@ -275,12 +313,16 @@ const contactForm = ref<ContactForm>({
   organization: '',
   title: '',
   notes: '',
-  categories: '',
+  categories: [],
   birthday: '',
   photo: ''
 })
 
 const contactPanelRef = ref<HTMLElement | null>(null)
+const categoryToAdd = ref('')
+const availableCategories = computed(() =>
+  props.categories.filter((category) => !contactForm.value.categories.includes(category))
+)
 
 /**
  * The year-less part of the stored BDAY (`--04-15`). `<input type="date">`
@@ -306,7 +348,7 @@ function resetForm() {
     organization: '',
     title: '',
     notes: '',
-    categories: '',
+    categories: [],
     birthday: '',
     photo: ''
   }
@@ -317,6 +359,7 @@ watch(
   () => [props.open, props.contact] as const,
   () => {
     if (!props.open) return
+    categoryToAdd.value = ''
     const contact = props.contact
     if (props.editMode && contact) {
       yearlessBirthday.value = contact.birthday?.startsWith('--') ? contact.birthday : ''
@@ -335,7 +378,7 @@ watch(
         organization: contact.organization,
         title: contact.title,
         notes: contact.notes,
-        categories: contact.categories?.join(', ') || '',
+        categories: contact.categories?.slice() || [],
         birthday: contact.birthday?.startsWith('--') ? '' : contact.birthday || '',
         photo: contact.photo || ''
       }
@@ -372,15 +415,21 @@ function onSubmit() {
     organization: f.organization,
     title: f.title,
     notes: f.notes,
-    categories: f.categories
-      ? f.categories
-          .split(',')
-          .map((c) => c.trim())
-          .filter(Boolean)
-      : undefined,
+    categories: f.categories.length ? f.categories : undefined,
     birthday: f.birthday || yearlessBirthday.value || undefined,
     photo: f.photo || undefined
   })
+}
+
+function addCategory() {
+  const category = categoryToAdd.value
+  if (!category || contactForm.value.categories.includes(category)) return
+  contactForm.value.categories.push(category)
+  categoryToAdd.value = ''
+}
+
+function removeCategory(category: string) {
+  contactForm.value.categories = contactForm.value.categories.filter((entry) => entry !== category)
 }
 
 function onPhotoSelect(e: Event) {
@@ -408,6 +457,56 @@ function onPhotoSelect(e: Event) {
   margin: 2px 4px 0;
   font-size: 0.75rem;
   color: var(--oc-role-on-surface-variant, #40484c);
+}
+
+.category-editor {
+  flex: 1;
+  min-width: 0;
+}
+.selected-categories,
+.category-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: var(--oc-role-primary-container, #b7eaff);
+  color: var(--oc-role-on-primary-container, #001f29);
+  font-size: 0.8125rem;
+}
+.category-chip button {
+  display: inline-flex;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.category-add-row {
+  margin-top: 6px;
+}
+.category-select {
+  flex: 1;
+  min-width: 0;
+}
+.category-add-button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--oc-role-outline-variant, #bfc8cc);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--oc-role-secondary, #20434f);
+  cursor: pointer;
+}
+.category-add-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Overlay/panel/form primitives live in `src/styles/modal.css`; this dialog

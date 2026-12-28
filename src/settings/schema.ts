@@ -171,6 +171,8 @@ interface ContactsSettings {
   defaultAddressBook?: string
   sortBy: ContactSortField
   displayOrder: ContactDisplayOrder
+  /** Categories kept in Planner even when no contact currently uses them, per address book URL. */
+  categoryCatalog: Record<string, string[]>
 }
 
 interface TasksSettings {
@@ -244,7 +246,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   contacts: {
     sortBy: 'lastName',
-    displayOrder: 'firstLast'
+    displayOrder: 'firstLast',
+    categoryCatalog: {}
   },
   tasks: {
     showCompleted: false
@@ -288,6 +291,20 @@ function isAppKeyList(value: unknown): value is AppKey[] {
 
 function isMinuteList(value: unknown): value is number[] {
   return Array.isArray(value) && value.every(isMinutes)
+}
+
+function isCategoryCatalog(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (categories) =>
+        Array.isArray(categories) &&
+        categories.every(
+          (category) =>
+            typeof category === 'string' && category.length > 0 && category.trim() === category
+        )
+    )
+  )
 }
 
 /** Path of the per-app Files-sidebar list (migrated from a boolean in 2.0). */
@@ -418,6 +435,7 @@ const SETTING_VALIDATORS: Record<SettingPath, (value: unknown) => boolean> = {
   'contacts.defaultAddressBook': isUrl,
   'contacts.sortBy': (value) => value === 'firstName' || value === 'lastName',
   'contacts.displayOrder': (value) => value === 'firstLast' || value === 'lastFirst',
+  'contacts.categoryCatalog': isCategoryCatalog,
   'tasks.defaultCalendar': isUrl,
   'tasks.showCompleted': isBoolean,
   'tasks.defaultReminder': isMinutes,

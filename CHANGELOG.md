@@ -22,6 +22,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cannot delete it, and the row is indistinguishable from a fresh invitation), so this browser
   remembers the decision locally, keyed by the share row. "Invitation pending" is the one wording
   for an unaccepted share.
+- Contacts can be browsed in collapsible category groups or as a flat list, with the original flat
+  list as the default. Contacts with multiple categories appear in each matching group, and
+  uncategorized contacts are grouped separately. Categories can be created, renamed and deleted per
+  address book, with multi-category editing in the contact form.
 
 ### Fixed
 
@@ -48,6 +52,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   row is removed and created again, which sends a fresh invitation.
 - Cancelling the share confirmation keeps the name you searched for in the people picker instead of
   clearing the box, so it does not have to be typed again.
+- vCard category parsing now combines repeated `CATEGORIES` properties and respects escaped commas,
+  preventing categories from being lost when an imported contact is edited.
+- Contacts list category headings now match contact-name text size, while contact rows and avatars
+  are more compact.
+- The category-creation label, input and button now fit on one row.
+- The contact view selector spans the list column, with the contact detail panel aligned alongside
+  it.
 
 ## [1.0.1] - 2026-11-24
 

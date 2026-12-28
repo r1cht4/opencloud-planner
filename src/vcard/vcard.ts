@@ -260,7 +260,14 @@ export function parseVcard(raw: string): Contact {
         break
       }
       case 'CATEGORIES':
-        contact.categories = value.split(',').map((c) => unescapeVcardText(c.trim()))
+        contact.categories = [
+          ...new Set([
+            ...(contact.categories || []),
+            ...splitEscaped(value, ',')
+              .map((category) => unescapeVcardText(category.trim()))
+              .filter(Boolean)
+          ])
+        ]
         break
       case 'BDAY': {
         contact.birthday = parseBdayValue(value, params)

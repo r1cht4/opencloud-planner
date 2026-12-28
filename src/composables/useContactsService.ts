@@ -85,6 +85,7 @@ export function useContactsService() {
         c.displayName.toLowerCase().includes(q) ||
         c.firstName.toLowerCase().includes(q) ||
         c.lastName.toLowerCase().includes(q) ||
+        c.categories?.some((category) => category.toLowerCase().includes(q)) ||
         c.organization.toLowerCase().includes(q) ||
         c.emails.some((e) => e.value.toLowerCase().includes(q)) ||
         c.phones.some((p) => p.value.includes(q))
