@@ -15,7 +15,9 @@
  * leave the master's DTSTART/DTEND alone.
  */
 
-import { formatDate, formatDateTime } from './datetime'
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
 
 /** Wall-clock strings of the model: `YYYY-MM-DD HH:mm` (timed) or `YYYY-MM-DD` (all-day). */
 export interface SeriesShiftInput {
@@ -53,11 +55,19 @@ function wallClockToMinutes(value: string): number {
   return Date.UTC(year, month - 1, day, hour, minute) / 60000
 }
 
-/** Inverse of `wallClockToMinutes`; keeps the date-only shape for all-day values. */
+/**
+ * Inverse of `wallClockToMinutes`; keeps the date-only shape for all-day values.
+ *
+ * Uses UTC getters because `wallClockToMinutes` encodes the wall clock as a
+ * UTC-based timestamp. Using local getters here (via `formatDate`/`formatDateTime`
+ * from datetime.ts) would shift the result by the browser's UTC offset in any
+ * non-UTC timezone — see issue #4.
+ */
 function minutesToWallClock(minutes: number, isAllDay: boolean): string {
-  const ms = minutes * 60000
-  const d = new Date(ms)
-  return isAllDay ? formatDate(d) : formatDateTime(d)
+  const d = new Date(minutes * 60000)
+  const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+  if (isAllDay) return date
+  return `${date} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
 }
 
 /**

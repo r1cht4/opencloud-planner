@@ -23,14 +23,15 @@ const AVATAR_COLORS = [
   '#F59E0B'
 ]
 
+/** First full Unicode code point of a word (surrogate-safe for emojis). */
+function firstCodePoint(word: string): string {
+  const cp = word.codePointAt(0)
+  return cp === undefined ? '' : String.fromCodePoint(cp)
+}
+
 /** At most two initials from a display name (`Maria Weber` → `MW`). */
 export function contactInitials(name: string): string {
-  return name
-    .split(' ')
-    .slice(0, 2)
-    .map((w) => w.charAt(0))
-    .join('')
-    .toUpperCase()
+  return name.split(' ').slice(0, 2).map(firstCodePoint).join('').toUpperCase()
 }
 
 /** Stable background colour of the monogram: the same name always gets the same one. */
