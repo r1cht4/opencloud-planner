@@ -16,7 +16,7 @@ Product decisions:
 
 - One package (`planner`), three apps in the app drawer, each one can also show up in the
   Files app's left sidebar (per-app user setting).
-- Settings are opened with a ⚙ button in each app header. There is no second sidebar, and Tools live inside Settings.
+- Settings are opened with a ⚙ button in each app header. There is no second sidebar, and the tools live inside Settings → Data.
 - Radicale only (what OpenCloud ships). Nothing is hardcoded, and it must work for any user on any install
   ("store-ready").
 - Sharing between users goes through Radicale's map-based sharing API (`/.sharing/v1/`, `src/composables/sharing.ts`);
@@ -173,7 +173,7 @@ reload }`. `update()` is optimistic plus a 500 ms debounced PROPPATCH, with a `p
   unreachable the apps show an explanation with admin steps instead of an empty UI. Settings stays reachable.
 - **Birthdays:** a generated `birthdays/` calendar with yearly `bday-<contact uid>` events. Reconcile is idempotent
   and prunes orphans, and never prunes when any address book failed to load.
-- **Tools** (inside Settings → Tools):
+- **Tools** (inside Settings → Data):
   - collections manager
   - sync setup, titled "Connect your apps" (DAV URLs, link to OpenCloud's app-token page)
   - import/export

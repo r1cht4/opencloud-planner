@@ -26,12 +26,12 @@ update and uninstall commands are in **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 ## Screenshots
 
-| Screenshot                                                | Description                                                                                                                       |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| ![Calendar week view](docs/screenshots/calendar-week.png) | Calendar: several calendars, recurring and all-day events                                                                         |
-| ![Contacts](docs/screenshots/contacts.png)                | Contacts: searchable list with photos and initials, detail panel on the right                                                     |
-| ![Tasks](docs/screenshots/tasks.png)                      | Tasks: grouped by list, with due dates and priorities                                                                             |
-| ![Settings data tab](docs/screenshots/settings-data.png)  | Settings: Data tab with calendar sharing, backup/restore and clean-up; more in General, Calendar, Contacts, Tasks, Sync and About |
+| Screenshot                                                | Description                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Calendar week view](docs/screenshots/calendar-week.png) | Calendar: several calendars, recurring and all-day events                                                                |
+| ![Contacts](docs/screenshots/contacts.png)                | Contacts: searchable list with photos and initials, detail panel on the right                                            |
+| ![Tasks](docs/screenshots/tasks.png)                      | Tasks: grouped by list, with due dates and priorities                                                                    |
+| ![Settings data tab](docs/screenshots/settings-data.png)  | Settings: Data tab with calendars, address books and sharing; more in General, Calendar, Contacts, Tasks, Sync and About |
 
 More images (Sync tab, Files sidebar) are in
 **[docs/screenshots/](docs/screenshots/)**.

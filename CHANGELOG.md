@@ -44,7 +44,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "11:00–12:00"); colons, units and AM/PM stay as the locale produced them.
 - The contact search now also matches category names, so typing a category lists the contacts
   filed under it.
-- Settings spacing cleaned up: card titles in every Tools card are no longer pushed down by the
+- Settings spacing cleaned up: card titles in every settings card are no longer pushed down by the
   host's paragraph margins (`margin: 0` on `.settings-block-title`), the card stack is tighter, and
   collapsed cards on the Data tab (e.g. Clean up) fill their grid row with the hint at the bottom
   edge instead of leaving an empty strip.
@@ -53,7 +53,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Contact avatar initials no longer split UTF-16 surrogate pairs: a last name
   starting with an emoji (e.g. 💕) renders the full emoji instead of a broken
-  unicode box (issue #1).
+  Unicode box (issue #1).
 - Events in January–March no longer display one hour late: the generated
   VTIMEZONE window now starts one year before the event year, so times before
   the first DST transition of the year resolve to standard time instead of
@@ -102,8 +102,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   UTF-16 surrogate pairs: the issue #1 fix now covers the sharing views too.
 - Calendar week and day view: in taller event blocks the title wraps onto a second line instead of
   being cut off with an ellipsis. Blocks under 72 px and the month view keep the ellipsis.
-- Settings → Data → Clean up: the gap above Duplicate contacts is smaller (the stacked cards hugged
-  an inherited height and left 41px of empty space inside the card).
 
 ## [1.0.1] - 2026-11-24
 
