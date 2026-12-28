@@ -100,7 +100,15 @@ export function generateVTimezone(tzid: string, fromYear: number, toYear: number
     return null
   }
 
-  const lines: string[] = ['BEGIN:VTIMEZONE', `TZID:${tzid}`]
+  const lines: string[] = [
+    'BEGIN:VTIMEZONE',
+    `TZID:${tzid}`,
+    // Own-zone marker: records that we generated this zone and which window it
+    // covers, so `ensureVtimezone` can tell our zones apart from foreign ones
+    // and know when ours went stale (issue #4c). X- properties are legal
+    // everywhere (RFC 5545 §3.8.8.2) and survive round-tripping in ical.js.
+    `X-PLANNER-GENERATED:${fromYear}-${toYear}`
+  ]
 
   if (transitions.length === 0) {
     const off = zoneOffsetMsAt(tzid, new Date(Date.UTC(fromYear, 0, 1)))
@@ -141,8 +149,25 @@ export function generateVTimezone(tzid: string, fromYear: number, toYear: number
 
 /**
  * Ensure `comp` (a VCALENDAR) carries a VTIMEZONE for `tzid`, generating one via
- * Intl offset-probing when it is missing. Window: `year` .. +4, which covers the
- * typical display horizon of recurrences without bloating the ICS.
+ * Intl offset-probing when it is missing.
+ *
+ * The generation window starts one year before `year` so that events in
+ * January–March (before the first DST transition of their year) still get a
+ * matching observance — otherwise ical.js treats times before the first
+ * observance as UTC (issue #4a). The window extends to `year + 5` to cover the
+ * typical display horizon of recurrences.
+ *
+ * A `TZID` that is already present is handled by *origin* (issue #4c):
+ *
+ *  - No `X-PLANNER-GENERATED` marker → the zone came from another client
+ *    (Thunderbird, Apple, …). It may carry RRULE-based observances and
+ *    historical offsets we must not destroy (round-trip fidelity), so it is
+ *    left completely untouched.
+ *  - Marker present and its `fromYear-toYear` window still covers the request
+ *    (`year - 1 … year + 5`) → nothing to do, keep the existing bytes.
+ *  - Marker present but the window does not cover the request (the event moved
+ *    across a year boundary, or the marker is unreadable) → regenerate it, so
+ *    no stale window survives.
  *
  * Shared by the event and the task writer — both store a local wall clock and
  * therefore have to ship the zone.
@@ -155,9 +180,41 @@ export function ensureVtimezone(
 ): void {
   const existing = comp
     .getAllSubcomponents('vtimezone')
-    .some((tz) => tz.getFirstPropertyValue('tzid') === tzid)
-  if (existing) return
-  const vtzText = generateVTimezone(tzid, year, year + 4)
+    .find((tz) => tz.getFirstPropertyValue('tzid') === tzid)
+
+  if (existing) {
+    const marker = existing.getFirstPropertyValue('x-planner-generated')
+    // Foreign zone (no marker): never touch it.
+    if (!marker) return
+    const match = String(marker).match(/^(\d{4})-(\d{4})$/)
+    if (match) {
+      const fromYear = parseInt(match[1], 10)
+      const toYear = parseInt(match[2], 10)
+      // Our zone, and the window it covers is [fromYear, toYear + 1) while we
+      // need [year - 1, year + 6) — everything still covered: keep it.
+      if (fromYear <= year - 1 && toYear >= year + 5) return
+    }
+    // Our zone with a stale (or unreadable) window → fall through and regenerate.
+  }
+
+  // Start one year early to cover Jan–Mar events (issue #4a); extend the
+  // horizon by one extra year to compensate for the shifted start.
+  const vtzText = generateVTimezone(tzid, year - 1, year + 5)
   if (!vtzText) return
-  comp.addSubcomponent(new ical.Component(ical.parse(vtzText)))
+  const fresh = new ical.Component(ical.parse(vtzText))
+
+  if (!existing) {
+    comp.addSubcomponent(fresh)
+    return
+  }
+
+  // Rewrite the stale zone in place rather than removeSubcomponent() +
+  // addSubcomponent(): addSubcomponent() only appends, which would move the
+  // VTIMEZONE behind the VEVENT/VTODO and break the ordering clients expect.
+  // `.slice()` is mandatory — ical.js returns its *live* internal array for
+  // no-name getAll*() calls, and add*() detaches elements from it mid-loop.
+  existing.removeAllSubcomponents()
+  existing.removeAllProperties()
+  for (const prop of fresh.getAllProperties().slice()) existing.addProperty(prop)
+  for (const sub of fresh.getAllSubcomponents().slice()) existing.addSubcomponent(sub)
 }

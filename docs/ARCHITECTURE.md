@@ -121,6 +121,9 @@ scripts/store-entry.mjs   adds a released version to the App Store list (used by
 - **Times.** Event `start`/`end` in the model are the viewer's local wall clock (`YYYY-MM-DD HH:mm`, all-day
   `YYYY-MM-DD` with exclusive end on the wire, inclusive in the form). Saving re-tags with the local TZID and
   adds a generated VTIMEZONE. A floating time with an unknown TZID is resolved via Intl (`zonedWallClockToDate`).
+  Generated zones carry `X-PLANNER-GENERATED:<fromYear>-<toYear>`: it says the zone is ours, so it can be
+  regenerated when the window no longer covers the event, while a zone without the marker (Thunderbird, Apple,
+  …) is never touched.
 - **Recurrence.** `expandRecurringEvents` counts emitted occurrences (not iterations from series start), with a
   100k-step guard. Single-occurrence edit = RECURRENCE-ID override, single delete = EXDATE.
 - **Colors.** Collections are read in both `urn:ietf:params:xml:ns:caldav` and `http://apple.com/ns/ical/`

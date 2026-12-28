@@ -7,6 +7,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Contact avatar initials no longer split UTF-16 surrogate pairs: a last name
+  starting with an emoji (e.g. 💕) renders the full emoji instead of a broken
+  unicode box (issue #1).
+- Events in January–March no longer display one hour late: the generated
+  VTIMEZONE window now starts one year before the event year, so times before
+  the first DST transition of the year resolve to standard time instead of
+  being treated as UTC (issue #4a). Applies to both events and tasks.
+- Editing a recurring series no longer shifts times by the browser's UTC
+  offset: the series-shift math now formats its UTC-based intermediate values
+  with UTC getters instead of local ones (issue #4b).
+- A generated VTIMEZONE is now replaced when it no longer fits the event: zones
+  we write carry an `X-PLANNER-GENERATED:<fromYear>-<toYear>` marker, so moving
+  an event across a year boundary regenerates the zone instead of keeping the
+  stale one. Zones written by other clients (Thunderbird, Apple, …) have no
+  marker and are still left untouched (issue #4c). Note: zones written by
+  Planner ≤ 1.0.1 also have no marker and are treated as foreign — they are
+  kept as-is until the event is next saved with the new version.
+
 ## [1.0.1] - 2026-11-24
 
 ### Changed
