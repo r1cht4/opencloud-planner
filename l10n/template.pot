@@ -16,6 +16,7 @@ msgid "New event"
 msgstr ""
 
 #: src/components/calendar/EventDialog.vue:28
+#: src/components/ShareDialog.vue:46
 #: src/views/Contacts.vue:106
 msgid "Close"
 msgstr ""
@@ -159,11 +160,11 @@ msgstr ""
 
 #: src/components/calendar/EventDialog.vue:212
 #: src/components/calendar/EventDialog.vue:226
-#: src/components/CollectionsCard.vue:44
-#: src/components/CollectionsCard.vue:47
-#: src/components/CollectionsCard.vue:92
-#: src/components/CollectionsCard.vue:99
-#: src/components/CollectionsCard.vue:348
+#: src/components/CollectionsCard.vue:64
+#: src/components/CollectionsCard.vue:67
+#: src/components/CollectionsCard.vue:132
+#: src/components/CollectionsCard.vue:139
+#: src/components/CollectionsCard.vue:448
 #: src/components/ContactDetail.vue:33
 #: src/components/tasks/TaskDialog.vue:87
 #: src/composables/useContactsView.ts:273
@@ -180,7 +181,7 @@ msgstr ""
 #: src/components/calendar/EventDialog.vue:230
 #: src/components/calendar/MoveConfirmDialog.vue:31
 #: src/components/calendar/RecurrenceScopeDialog.vue:35
-#: src/components/CollectionsCard.vue:152
+#: src/components/CollectionsCard.vue:192
 #: src/components/contacts/ContactDialog.vue:216
 #: src/components/ImportDialog.vue:81
 #: src/components/tasks/TaskDialog.vue:91
@@ -193,7 +194,7 @@ msgid "Cancel"
 msgstr ""
 
 #: src/components/calendar/EventDialog.vue:237
-#: src/components/CollectionsCard.vue:159
+#: src/components/CollectionsCard.vue:199
 #: src/components/contacts/ContactDialog.vue:218
 #: src/components/tasks/TaskDialog.vue:94
 msgid "Save"
@@ -278,7 +279,7 @@ msgid "Calendars"
 msgstr ""
 
 #: src/components/CollectionsCard.vue:9
-#: src/components/CollectionsCard.vue:216
+#: src/components/CollectionsCard.vue:267
 msgid "New calendar"
 msgstr ""
 
@@ -291,48 +292,70 @@ msgstr ""
 msgid "Birthday calendar"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:27
+#: src/components/CollectionsCard.vue:22
+msgid "Shared with you"
+msgstr ""
+
 #: src/components/CollectionsCard.vue:28
-#: src/components/CollectionsCard.vue:138
-#: src/components/CollectionsCard.vue:143
+#: src/components/CollectionsCard.vue:29
+#: src/components/ShareDialog.vue:40
+msgid "Share"
+msgstr ""
+
+#: src/components/CollectionsCard.vue:38
+#: src/components/CollectionsCard.vue:39
+#: src/components/CollectionsCard.vue:178
+#: src/components/CollectionsCard.vue:183
 msgid "Color"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:34
-#: src/components/CollectionsCard.vue:35
-#: src/components/CollectionsCard.vue:82
-#: src/components/CollectionsCard.vue:83
+#: src/components/CollectionsCard.vue:45
+#: src/components/CollectionsCard.vue:46
+#: src/components/CollectionsCard.vue:122
+#: src/components/CollectionsCard.vue:123
 msgid "Rename"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:45
-#: src/components/CollectionsCard.vue:47
-#: src/components/CollectionsCard.vue:58
-msgid "At least one calendar must remain."
+#: src/components/CollectionsCard.vue:57
+msgid "Leave"
 msgstr ""
 
 #: src/components/CollectionsCard.vue:65
+#: src/components/CollectionsCard.vue:67
+#: src/components/CollectionsCard.vue:98
+msgid "At least one calendar must remain."
+msgstr ""
+
+#: src/components/CollectionsCard.vue:80
+msgid "Shared calendar"
+msgstr ""
+
+#: src/components/CollectionsCard.vue:83
+msgid "Accept"
+msgstr ""
+
+#: src/components/CollectionsCard.vue:105
 #: src/components/settings/AboutStatus.vue:27
 msgid "Address books"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:68
-#: src/components/CollectionsCard.vue:218
+#: src/components/CollectionsCard.vue:108
+#: src/components/CollectionsCard.vue:269
 msgid "New address book"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:72
+#: src/components/CollectionsCard.vue:112
 msgid "No address books found."
 msgstr ""
 
-#: src/components/CollectionsCard.vue:94
-#: src/components/CollectionsCard.vue:98
-#: src/components/CollectionsCard.vue:110
+#: src/components/CollectionsCard.vue:134
+#: src/components/CollectionsCard.vue:138
+#: src/components/CollectionsCard.vue:150
 msgid "At least one address book must remain."
 msgstr ""
 
-#: src/components/CollectionsCard.vue:127
-#: src/components/CollectionsCard.vue:132
+#: src/components/CollectionsCard.vue:167
+#: src/components/CollectionsCard.vue:172
 #: src/components/ImportDialog.vue:72
 #: src/components/ImportDialog.vue:73
 #: src/components/tools/BackupCard.vue:98
@@ -340,100 +363,104 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:147
+#: src/components/CollectionsCard.vue:187
 msgid "Saving…"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:159
+#: src/components/CollectionsCard.vue:199
 #: src/components/contacts/ContactDialog.vue:98
 #: src/components/contacts/ContactDialog.vue:136
 #: src/components/contacts/ContactDialog.vue:185
 msgid "Add"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:221
+#: src/components/CollectionsCard.vue:272
 msgid "Rename address book"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:222
+#: src/components/CollectionsCard.vue:273
 msgid "Rename calendar"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:286
+#: src/components/CollectionsCard.vue:320
+msgid "Could not update the shared calendar"
+msgstr ""
+
+#: src/components/CollectionsCard.vue:386
 msgid "Calendar renamed"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:286
+#: src/components/CollectionsCard.vue:386
 msgid "Address book renamed"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:290
+#: src/components/CollectionsCard.vue:390
 msgid "Calendar created"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:293
+#: src/components/CollectionsCard.vue:393
 msgid "Address book created"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:304
+#: src/components/CollectionsCard.vue:404
 msgid "Could not rename address book"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:305
+#: src/components/CollectionsCard.vue:405
 msgid "Could not rename calendar"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:308
+#: src/components/CollectionsCard.vue:408
 #: src/composables/useImport.ts:243
 msgid "Could not create address book"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:310
+#: src/components/CollectionsCard.vue:410
 #: src/composables/useImport.ts:242
 msgid "Could not create calendar"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:323
+#: src/components/CollectionsCard.vue:423
 msgid "Calendar color updated"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:329
+#: src/components/CollectionsCard.vue:429
 msgid "Could not change calendar color"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:337
+#: src/components/CollectionsCard.vue:437
 msgid "Delete calendar"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:337
+#: src/components/CollectionsCard.vue:437
 msgid "Delete address book"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:340
+#: src/components/CollectionsCard.vue:440
 msgid "Do you want to delete the calendar \"%{name}\"? All events in it will be deleted permanently."
 msgstr ""
 
-#: src/components/CollectionsCard.vue:344
+#: src/components/CollectionsCard.vue:444
 msgid "Do you want to delete the address book \"%{name}\"? All contacts in it will be deleted permanently."
 msgstr ""
 
-#: src/components/CollectionsCard.vue:357
+#: src/components/CollectionsCard.vue:464
 msgid "Could not delete calendar"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:358
+#: src/components/CollectionsCard.vue:465
 msgid "Could not delete address book"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:368
+#: src/components/CollectionsCard.vue:475
 msgid "Birthday sync turned off"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:372
+#: src/components/CollectionsCard.vue:479
 msgid "Calendar deleted"
 msgstr ""
 
-#: src/components/CollectionsCard.vue:372
+#: src/components/CollectionsCard.vue:479
 msgid "Address book deleted"
 msgstr ""
 
@@ -1387,6 +1414,43 @@ msgstr ""
 msgid "The connection test still fails (%{outcome})."
 msgstr ""
 
+#: src/components/ShareDialog.vue:12
+msgid "Share \"%{name}\""
+msgstr ""
+
+#: src/components/ShareDialog.vue:19
+#: src/components/ShareDialog.vue:34
+msgid "Can edit"
+msgstr ""
+
+#: src/components/ShareDialog.vue:19
+msgid "Can view"
+msgstr ""
+
+#: src/components/ShareDialog.vue:20
+msgid "Not accepted yet"
+msgstr ""
+
+#: src/components/ShareDialog.vue:23
+msgid "Stop sharing"
+msgstr ""
+
+#: src/components/ShareDialog.vue:29
+msgid "Add a person (type at least 3 letters)"
+msgstr ""
+
+#: src/components/ShareDialog.vue:124
+msgid "Could not search for people"
+msgstr ""
+
+#: src/components/ShareDialog.vue:152
+msgid "Could not share calendar"
+msgstr ""
+
+#: src/components/ShareDialog.vue:157
+msgid "Could not stop sharing"
+msgstr ""
+
 #: src/components/tasks/TaskDialog.vue:30
 msgid "Edit task"
 msgstr ""
@@ -2079,4 +2143,28 @@ msgstr ""
 
 #: src/views/Tasks.vue:113
 msgid "Overdue"
+msgstr ""
+
+msgid "Search people…"
+msgstr ""
+
+msgid "Permission"
+msgstr ""
+
+msgid "No one found."
+msgstr ""
+
+msgid "People with access"
+msgstr ""
+
+msgid "Only you, so far."
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Share with (optional)"
+msgstr ""
+
+msgid "Could not share calendar with %{name}"
 msgstr ""
