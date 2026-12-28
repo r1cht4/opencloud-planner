@@ -13,71 +13,54 @@ One package provides the three apps. By default the app menu has a single **Plan
 can show Calendar, Contacts and Tasks as separate entries, and any of them can be pinned to the Files
 app sidebar.
 
-The name _Planner_ is a brand and is not translated. The technical app id is `planner`
-(routes, folder names and storage keys are derived from it).
+## Install and update
+
+- **OpenCloud app store**: install and update from the app store in the OpenCloud web UI.
+- **Release zip**: download `planner-<version>.zip` from the
+  [releases page](https://github.com/r1cht4/opencloud-planner/releases) and extract it
+  into the OpenCloud apps folder, then restart OpenCloud and hard-reload the browser. Checksums are
+  published next to the archive.
+
+Server-side setup (Radicale, proxy routes, app tokens for native clients) and the exact install,
+update and uninstall commands are in **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 ## Screenshots
 
-| Screenshot                                                | Description                                                            |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| ![Calendar week view](docs/screenshots/calendar-week.png) | Calendar — several calendars, recurring and all-day events             |
-| ![Contacts](docs/screenshots/contacts.png)                | Contacts — searchable list with a detail panel                         |
-| ![Tasks](docs/screenshots/tasks.png)                      | Tasks — grouped by list, with due dates and priorities                 |
-| ![Settings](docs/screenshots/settings.png)                | Settings — preferences, opened with the gear in the app header         |
-| ![Files sidebar](docs/screenshots/files-sidebar.png)      | Calendar, Contacts and Tasks can sit in the Files app sidebar          |
-| ![Setup screen](docs/screenshots/setup.png)               | First run — what users and admins see when the calendar server is down |
+| Screenshot                                                | Description                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Calendar week view](docs/screenshots/calendar-week.png) | Calendar: several calendars, recurring and all-day events                                                                |
+| ![Contacts](docs/screenshots/contacts.png)                | Contacts: searchable list with photos and initials, detail panel on the right                                            |
+| ![Tasks](docs/screenshots/tasks.png)                      | Tasks: grouped by list, with due dates and priorities                                                                    |
+| ![Settings data tab](docs/screenshots/settings-data.png)  | Settings: Data tab with calendars, address books and sharing; more in General, Calendar, Contacts, Tasks, Sync and About |
+
+More images (Sync tab, Files sidebar) are in
+**[docs/screenshots/](docs/screenshots/)**.
 
 ## Features
 
-### Calendar
-
-- Day, week, month and list views
-- Drag-and-drop rescheduling and resizing, with a confirmation that shows the old and new dates
-- Click-to-create on a slot, or drag a range to create an event
-- Recurring events (daily, weekly, monthly, yearly); single occurrences can be edited or deleted
-- Several calendars at once, with their CalDAV colours and per-calendar visibility
-- Alarms (`VALARM`), stored in the event itself and selectable in the dialog
-- Organizer and participants shown read-only; the invitation data is preserved verbatim on save
-- Event search across the loaded range (title, location, description), keyboard navigable
-- `.ics` import/export, week numbers, all-day events, dark mode
-- Touch support: long-press an event to drag or resize it, long-press an empty slot to drag out a new
-  event, tap to open; swiping still scrolls the grid
-
-### Tasks
-
-- Dedicated page for CalDAV **VTODO** objects in every task-capable calendar
-- Quick-add and a full dialog (title, description, due date with optional time, priority, calendar)
-- Complete and reopen with one checkbox, filters for open/completed/all, overdue marking
-- Edits patch the stored item, so properties written by other clients survive; conflicts are detected
-  through ETags
-
-### Contacts
-
-- Searchable, sortable contact list with a detail panel; create, edit, delete
-- Name, e-mail, phone, several addresses, organization, title, notes, categories, photo, birthday
-- `.vcf` import/export, Google/Outlook CSV import/export, field-by-field duplicate merge
-- Birthday calendar: contact birthdays materialised as yearly recurring events
-
-### Reminders
-
-- Browser reminders for events and tasks: every alarm due in the next 24 hours fires while an
-  OpenCloud tab is open
-- System notifications after an explicit _Allow_, in-app messages otherwise; one reminder across all
-  open tabs
-
-### Settings, data and tools
-
-- Settings page (gear icon in every app header) with the tabs General, Calendar, Contacts, Tasks,
-  Data, Devices and About
-- Settings are stored per user as one document on the DAV server, so they follow the user to every
-  device; administrators can ship defaults and lock individual values
-- Tools: collection manager (create, rename, recolour, delete), import/export, backup and restore of
-  all calendars and address books as one zip, contacts CSV, duplicate-event cleanup, birthday
-  calendar, "connect your devices"
-- First-run and status screen: when the DAV backend is unreachable the apps explain why and show
+- **Calendar**: day, week, month and list views, drag-and-drop rescheduling, recurring events,
+  several calendars with their CalDAV colours, alarms, `.ics` import/export
+- **Calendar sharing**: share calendars with other OpenCloud users (can edit or can view),
+  confirmation before sending, separate My calendars/Shared with me groups, leave and rejoin
+- **Tasks**: CalDAV **VTODO** support with quick-add, due dates, priorities and open/completed
+  filters
+- **Contacts**: searchable list with detail panel, `.vcf` and Google/Outlook CSV import/export,
+  field-by-field duplicate merge
+- **Contact categories**: collapsible category groups per address book; categories are created,
+  renamed and deleted in the separate "Manage categories" dialog (contact toolbar), while the
+  contact form assigns existing ones
+- **Birthday calendar**: contact birthdays materialised as yearly recurring events
+- **Reminders**: browser notifications for event and task alarms, one reminder across all open tabs
+- **Settings**: stored per user as one document on the DAV server, so they follow the user to every
+  device; admins can ship defaults and lock individual values
+- **Tools**: collection manager, backup and restore of all calendars and address books as one zip,
+  duplicate-event cleanup; the Sync settings list the CalDAV/CardDAV addresses for native apps
+- **Files app integration**: Calendar, Contacts and Tasks can sit in the Files sidebar;
+  **Import into calendar/contacts** in the context menu for `.ics` and `.vcf` files
+- **First-run help**: when the DAV backend is unreachable, the apps explain why and show
   administrators the fix
-- **Import into calendar** / **Import into contacts** in the Files app context menu for `.ics` and
-  `.vcf` files
+- **Privacy**: CalDAV/CardDAV requests go only to the origin the app is loaded from; no credentials
+  are stored in the browser
 
 ## Requirements
 
@@ -90,84 +73,38 @@ The name _Planner_ is a brand and is not translated. The technical app id is `pl
 The app sends CalDAV/CardDAV requests only to the origin it is loaded from and makes no external
 requests. No credentials are stored in the browser; user data stays on your server.
 
-## Install and update
-
-- **OpenCloud app store**: install and update from the app store in the OpenCloud web UI.
-- **Release zip**: download `planner-<version>.zip` from the
-  [releases page](https://github.com/r1cht4/opencloud-planner/releases) and extract it
-  into the OpenCloud apps folder, then restart OpenCloud and hard-reload the browser. Checksums are
-  published next to the archive.
-
-Server-side setup (Radicale, proxy routes, app tokens for native clients) and the exact install,
-update and uninstall commands are in **[docs/INSTALL.md](docs/INSTALL.md)**.
-
 ## Administration
 
 Administrators can point the app at other DAV endpoints, choose which apps are offered, set defaults
-for every user and lock settings. Everything is optional — without configuration the app works
-against the same-origin `/caldav/` and `/carddav/` endpoints. All keys live under the `config:` block
-of the `planner` entry in OpenCloud's `apps.yaml`; see
-**[docs/ADMIN-CONFIG.md](docs/ADMIN-CONFIG.md)** for the full reference and examples:
+for every user and lock settings. Everything is optional: without configuration the app works
+against the same-origin `/caldav/` and `/carddav/` endpoints:
 
 ```yaml
 planner:
   config:
     enabledApps: [calendar, contacts, tasks]
-    defaults:
-      calendar:
-        weekStart: 1
-        dayStart: '08:00'
-    locked:
-      - general.navigation
 ```
 
-## Native clients
-
-DAVx5 (Android), Thunderbird and the iOS/macOS Calendar and Contacts apps sync with the same server:
-address `https://<your-opencloud-host>`, user name and an **app token** created on the OpenCloud
-account page. See [docs/INSTALL.md](docs/INSTALL.md#4-optional-app-tokens-for-phones-and-desktop-clients).
+All keys live under the `config:` block of the `planner` entry in OpenCloud's `apps.yaml`; the full
+reference with all keys and examples is in **[docs/ADMIN-CONFIG.md](docs/ADMIN-CONFIG.md)**.
 
 ## Development
 
-Node.js 20 or newer and pnpm (via `corepack enable`) are required.
+Node.js 20 or newer and pnpm (via `corepack enable`) are required; `pnpm install && pnpm build:w`
+gets you going, and `docker-compose.yml` provides a local OpenCloud + Radicale stack that serves the
+build output. Build, test, lint and translation commands, the gettext workflow, PR rules and the
+release process are documented in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
-```bash
-pnpm install          # dependencies
-pnpm build            # production build into dist/
-pnpm build:w          # build in watch mode
-pnpm lint             # eslint
-pnpm check:types      # vue-tsc --noEmit
-pnpm test:unit        # unit tests (tests/unit/)
-pnpm test:e2e         # Playwright against a live instance (OPENCLOUD_URL/USERNAME/PASSWORD)
-pnpm format:check     # prettier
-```
+## Further reading
 
-Translations use the gettext workflow of the official OpenCloud web extensions:
-
-```bash
-pnpm l10n:extract     # extract $gettext strings -> l10n/template.pot (+ merge into the .po files)
-pnpm l10n:compile     # compile l10n/locale/{de,fr,es}/app.po -> l10n/translations.json
-pnpm l10n:check       # every string translated in de/fr/es and the catalog in sync
-```
-
-`pnpm l10n:extract` needs the GNU gettext binaries (`msgmerge`, `msginit`) on the `PATH`. Without
-them it still regenerates `l10n/template.pot`, and `pnpm l10n:check` reports what is missing.
-`msgmerge` pre-fills new strings with similar old translations marked `#, fuzzy`; review those and
-remove the flag, because fuzzy entries are not used by the compiled catalog.
-
-A local OpenCloud plus Radicale setup for development is in `docker-compose.yml` (it mounts the build
-output `dist/` as the app folder, so run `pnpm build` or keep `pnpm build:w` running). `dist/` is not
-committed — only the release zip ships a build. Release archives are built with
-`bash scripts/release.sh`.
-
-Further reading:
-
-- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — how the app works, host integration rules and
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how the app works, host integration rules and
   data-handling principles
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to build, test and contribute
-- **[CHANGELOG.md](CHANGELOG.md)** — release history, **[ROADMAP.md](ROADMAP.md)** — planned work and
+- **[docs/INSTALL.md](docs/INSTALL.md)**: server setup, install, update and uninstall
+- **[docs/ADMIN-CONFIG.md](docs/ADMIN-CONFIG.md)**: admin configuration reference
+- **[CONTRIBUTING.md](CONTRIBUTING.md)**: how to build, test and contribute
+- **[CHANGELOG.md](CHANGELOG.md)**: release history, **[ROADMAP.md](ROADMAP.md)**: planned work and
   known limitations
-- **[SECURITY.md](SECURITY.md)** — how to report a vulnerability
+- **[SECURITY.md](SECURITY.md)**: how to report a vulnerability
 
 ## Credits
 
@@ -176,5 +113,5 @@ Further reading:
 
 ## Licence
 
-Apache-2.0 — see [LICENSE](LICENSE). The licences of bundled third-party code are listed in
+Apache-2.0, see [LICENSE](LICENSE). The licences of bundled third-party code are listed in
 [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).

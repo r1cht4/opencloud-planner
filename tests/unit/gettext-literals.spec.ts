@@ -65,7 +65,8 @@ describe('gettext calls use literal strings', () => {
     const expected = [
       'General',
       'Data',
-      'Devices',
+      // the tab used to be called "Devices"; it only lists native-app addresses
+      'Sync',
       'About',
       'Accepted',
       'Declined',

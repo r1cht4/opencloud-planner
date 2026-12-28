@@ -32,6 +32,7 @@ import { touchGridOptions, vibrateOnInteractionStart } from './calendarTouch'
 import {
   eventBlockHtml,
   isTimeGridView,
+  normalizeRangeSeparator,
   STACK_THRESHOLD,
   tagEventElement,
   toEcEvents
@@ -217,11 +218,21 @@ export function useCalendarGrid(cb: CalendarGridCallbacks): CalendarGrid {
    * Timed time-grid blocks render both a range time and a start-only time;
    * the density mode (measured in `eventDidMount`) shows the one that fits.
    * Every other view/event keeps the library's default rendering.
+   *
+   * `info.timeText` comes from the library's `Intl.formatRange`, i.e. from CLDR
+   * and from the *clipped* chunk (multi-day events get one range per column).
+   * Two locales write the separator without spaces (`11:00–12:00`, de/fr-ish
+   * thin spaces included), which reads like a hyphen in a 10 px label, so only
+   * the separator is widened — see `normalizeRangeSeparator`.
    */
   function eventContent(info: EcEventContentInfo): { html: string } | undefined {
     if (!isTimeGridView(info.view) || info.event.allDay) return undefined
     return {
-      html: eventBlockHtml(info.event.title, info.timeText, startTimeText(info.event.start))
+      html: eventBlockHtml(
+        info.event.title,
+        normalizeRangeSeparator(info.timeText),
+        startTimeText(info.event.start)
+      )
     }
   }
 

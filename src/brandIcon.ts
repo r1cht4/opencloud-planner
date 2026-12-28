@@ -25,19 +25,25 @@
  *
  * ## What this app ships
  *
- * Our logo is a custom Remix-style glyph, so it stays an image icon — but the file
- * is drawn **white** and the entry carries `color: PLANNER_TILE_COLOR`, which is
- * exactly the combination `OcApplicationIcon` treats like a built-in entry: same
- * rounded tile, same tile size, same white glyph, same active/hover behaviour. An
- * image icon with a coloured glyph and no tile (the first version) looked foreign
+ * Our logo is a custom calendar glyph in the solid, filled style of the host's
+ * built-in app icons (user-approved redesign, previously an outline style): the
+ * calendar body is drawn in a soft off-white (`#DAE6EC`, softened from pure
+ * `#FFFFFF` because pure white looked glaring next to the built-in apps), and
+ * the inner symbol (person + check) is drawn in the tile colour `#00677F` for a
+ * knockout look — keep both colours in sync with planner.svg. The entry carries
+ * `color: PLANNER_TILE_COLOR`, which is exactly the
+ * combination `OcApplicationIcon` treats like a built-in entry: same rounded
+ * tile, same tile size, same light glyph, same active/hover behaviour. An image
+ * icon with a coloured glyph and no tile (the first version) looked foreign
  * next to the host's apps and had no tile while active.
  *
  * `planner.svg` is imported with `?url`, so the build emits it into `dist/assets/`
  * and hands over the URL (`new URL(…, import.meta.url)`, resolved against this
  * module rather than the host's document). `build.assetsInlineLimit: 0` in
  * `vite.config.ts` keeps it a real file instead of a base64 `data:` URI. There is
- * no dark variant: the glyph is white in both themes because it always sits on the
- * tile, and the tile colour does not change with the theme.
+ * no dark variant: the glyph body is off-white and the inner symbol tile-coloured
+ * in both themes because it always sits on the tile, and the tile colour does not
+ * change with the theme.
  *
  * The in-app sidebar and the Files-sidebar entries keep their per-app name icons
  * (`calendar-2`, `contacts-book`, `task`) — only the package itself is branded with
@@ -55,7 +61,8 @@ import plannerIcon from './assets/planner.svg?url'
 export const PLANNER_TILE_COLOR = '#00677F'
 
 /**
- * Image icon of the app (white glyph, painted on `PLANNER_TILE_COLOR`).
+ * Image icon of the app (off-white body `#DAE6EC` with tile-coloured inner
+ * symbol, painted on `PLANNER_TILE_COLOR`).
  *
  * A plain object, so it can be passed to `appInfo.icon` and to the app-menu entries
  * without a cast — the host's `ImageIcon` is `{ src, srcDark? }`.

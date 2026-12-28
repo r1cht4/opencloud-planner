@@ -182,6 +182,149 @@ describe('useContactsService – loading/error under parallel fetches', () => {
   })
 })
 
+/**
+ * CalDAV has no resourcetype for "task list": a VTODO-only collection is a
+ * `<calendar/>` like any other and differs only in
+ * `supported-calendar-component-set`. The calendar list must therefore keep it
+ * out (owner side *and* shared/mapped copies), while an absent set means the
+ * server default (Radicale: VEVENT+VTODO+VJOURNAL) and has to stay.
+ */
+describe('fetchCalendars – VTODO-only collections are not calendars', () => {
+  /** `componentSet` null = the property is missing entirely (server default). */
+  function collection(href: string, displayName: string, componentSet: string[] | null): string {
+    const set =
+      componentSet === null
+        ? ''
+        : `\n                <cs:supported-calendar-component-set>${componentSet
+            .map((name) => `<cs:comp name="${name}"/>`)
+            .join('')}</cs:supported-calendar-component-set>`
+    return `            <d:response>
+              <d:href>${href}</d:href>
+              <d:propstat>
+                <d:prop>
+                  <d:resourcetype><d:collection/><cs:calendar/></d:resourcetype>
+                  <d:displayname>${displayName}</d:displayname>${set}
+                </d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status>
+              </d:propstat>
+            </d:response>`
+  }
+
+  function stubDiscovery(collections: string) {
+    const propfind = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const requestUrl = String(url)
+      if (init?.method === 'PROPFIND' && requestUrl === CAL_DAV)
+        return xmlResponse(principalXml('caldav'))
+      if (init?.method === 'PROPFIND' && requestUrl === 'http://localhost:3000/caldav/user-1/') {
+        return xmlResponse(
+          `<?xml version="1.0"?>
+          <d:multistatus xmlns:d="DAV:" xmlns:cs="urn:ietf:params:xml:ns:caldav">
+${collections}
+          </d:multistatus>`
+        )
+      }
+      return new Response('', { status: 500 })
+    })
+    vi.stubGlobal('fetch', propfind)
+    return propfind
+  }
+
+  it('keeps VEVENT-capable and "server default" collections, drops VTODO-only ones', async () => {
+    stubDiscovery(
+      [
+        collection('/caldav/user-1/personal/', 'Personal', ['VEVENT']),
+        // Owner-side task list (the case the user hit in Settings).
+        collection('/caldav/user-1/tasks/', 'Tasks', ['VTODO']),
+        // Shared VTODO list: a mapped collection under the same home, same wire shape.
+        collection('/caldav/user-1/team-tasks-share/', 'Team Tasks (Mary)', ['VTODO']),
+        // Shared VEVENT calendar: must stay.
+        collection('/caldav/user-1/team-share/', 'Team (Ann)', ['VEVENT']),
+        // Mixed lists accept events too.
+        collection('/caldav/user-1/mixed/', 'Mixed', ['VEVENT', 'VTODO']),
+        // Absent component set = server default (VEVENT+VTODO+VJOURNAL): keep it,
+        // otherwise calendars disappear on servers that omit the property.
+        collection('/caldav/user-1/legacy/', 'Legacy', null)
+      ].join('\n')
+    )
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars()
+
+    expect(calendars.map((cal) => cal.displayName).sort()).toEqual([
+      'Legacy',
+      'Mixed',
+      'Personal',
+      'Team (Ann)'
+    ])
+    // Explicitly: neither the own nor the shared task list is a calendar.
+    expect(calendars.map((cal) => cal.url)).not.toContain(
+      'http://localhost:3000/caldav/user-1/tasks/'
+    )
+    expect(calendars.map((cal) => cal.url)).not.toContain(
+      'http://localhost:3000/caldav/user-1/team-tasks-share/'
+    )
+  })
+
+  /** Count the MKCOL writes the auto-create fallback would send. */
+  function trackCreations(propfind: ReturnType<typeof stubDiscovery>): string[] {
+    const created: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === 'MKCOL') {
+          created.push(String(url))
+          return new Response('', { status: 201 })
+        }
+        return propfind(url, init)
+      })
+    )
+    return created
+  }
+
+  it('does not create a calendar when the user only has task lists', async () => {
+    // The auto-create fallback looks at the unfiltered discovery: having VTODO
+    // lists means the account is set up, so opening Settings → Data must not
+    // write an empty default calendar onto the server (user decision, Option B).
+    const created = trackCreations(
+      stubDiscovery(
+        [
+          collection('/caldav/user-1/tasks/', 'Tasks', ['VTODO']),
+          collection('/caldav/user-1/team-tasks-share/', 'Team Tasks (Mary)', ['VTODO'])
+        ].join('\n')
+      )
+    )
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars()
+
+    expect(calendars).toEqual([])
+    expect(created).toEqual([])
+  })
+
+  it('creates the first-run default calendar when there is no collection at all', async () => {
+    const created = trackCreations(stubDiscovery(''))
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars()
+
+    expect(calendars.map((cal) => cal.url)).toEqual([
+      'http://localhost:3000/caldav/user-1/default-calendar/'
+    ])
+    expect(created).toEqual(['http://localhost:3000/caldav/user-1/default-calendar/'])
+  })
+
+  it('leaves the auto-create alone when the caller opts out', async () => {
+    // Background consumers pass `{ autoCreate: false }` (see useCalendarService).
+    const created = trackCreations(stubDiscovery(''))
+
+    const { fetchCalendars } = useCalendarService()
+    const calendars = await fetchCalendars({ autoCreate: false })
+
+    expect(calendars).toEqual([])
+    expect(created).toEqual([])
+  })
+})
+
 describe('fetchCalendars – colours from the Apple iCal namespace', () => {
   it('requests calendar-color in both namespaces and normalises the value', async () => {
     const propfind = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {

@@ -54,9 +54,11 @@ const dataGroups = {
   cleanUp: /Clean up|Aufräumen/
 }
 
-/** Headings of the groups the Devices tab must show. */
+/** Headings of the group the "Sync" tab must show. */
 const deviceGroups = {
-  devices: /Connect your devices|Geräte verbinden/
+  // The tab is called "Sync" now; the heading must not repeat "devices"
+  // (user feedback: there is nothing to manage, the tab lists addresses).
+  devices: /Connect your apps|Apps verbinden/
 }
 
 /** The three app views, with the class their root element carries. */

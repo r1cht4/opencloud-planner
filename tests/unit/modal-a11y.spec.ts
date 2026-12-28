@@ -94,4 +94,35 @@ describe('useModalA11y', () => {
     )
     expect(document.activeElement?.id).toBe('last')
   })
+
+  it('steps aside while a platform modal covers the panel', async () => {
+    // e.g. "Share calendar?" dispatched from the share dialog: that modal owns
+    // the keyboard, so this trap must not steal Escape/Tab from it.
+    const panel = buildPanel()
+    const onClose = vi.fn()
+    const isOpen = ref(false)
+    useModalA11y(ref(panel), isOpen, { onClose })
+
+    isOpen.value = true
+    await flushPromises()
+
+    const platformModal = document.createElement('div')
+    platformModal.className = 'oc-modal-background'
+    document.body.appendChild(platformModal)
+    document.getElementById('last')!.focus()
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    document.dispatchEvent(escape)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(escape.defaultPrevented).toBe(false)
+
+    // Tab is left to the platform modal as well (no wrap back to "first").
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    expect(document.activeElement?.id).toBe('last')
+
+    // Modal gone → the trap applies again.
+    platformModal.remove()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })

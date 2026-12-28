@@ -5,13 +5,55 @@ All notable changes to OpenCloud Planner are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- Calendar sharing under Settings → Data: share a calendar with another OpenCloud user (can edit or
+  can view), also while creating it; the recipient accepts the invitation and can leave again, and
+  may give it their own name and colour. Needs map-based sharing enabled on the server (Radicale
+  3.7+, see [docs/INSTALL.md](docs/INSTALL.md)); without it the sharing controls stay hidden.
+- Sharing asks before it sends: picking a person opens a confirmation that names the calendar, the
+  recipient and the permission ("Can edit" or "Can view"); the invite goes out only on "Share". Own
+  and shared calendars are listed in separate groups, "My calendars" and "Shared with me".
+- A calendar you left is no longer offered again as a pending invitation: it is listed under
+  "Left calendars" with a "Rejoin" button. Leaving only flips flags on the share row (the recipient
+  cannot delete it, and the row is indistinguishable from a fresh invitation), so this browser
+  remembers the decision locally, keyed by the share row. "Invitation pending" is the one wording
+  for an unaccepted share.
+- Contacts can be browsed in collapsible category groups or as a flat list, with the original flat
+  list as the default. Contacts with multiple categories appear in each matching group, and
+  uncategorized contacts are grouped separately. Categories can be created, renamed and deleted per
+  address book, with multi-category editing in the contact form.
+
+### Changed
+
+- The Settings tab formerly labelled "Devices" is now "Sync" (section title "Connect your apps"):
+  the tab lists the CalDAV/CardDAV addresses for native apps, it does not manage devices.
+- The app icon is redesigned as a solid calendar glyph in the style of the host's built-in apps:
+  off-white body (`#DAE6EC`) with the inner symbol (person + check) in the tile colour (`#00677F`)
+  for a knockout look on the painted tile.
+- Recurring-event scope dialog: "Cancel" moved to the far left, the two affirmative scopes
+  ("Only this event" / "Entire series") sit right-aligned: the same action layout as the other
+  dialogs, instead of Cancel reading as the middle of three options.
+- Short event blocks (20–39 px, up to ~50 min) centre their single text row vertically; taller
+  blocks keep the top alignment.
+- Calendar month view: time and title of an event now line up on one height (the time used to sit
+  slightly higher than the title).
+- Event time labels widen the CLDR range separator to plain spaces ("11:00 – 12:00" instead of
+  "11:00–12:00"); colons, units and AM/PM stay as the locale produced them.
+- The contact search now also matches category names, so typing a category lists the contacts
+  filed under it.
+- Settings spacing cleaned up: card titles in every settings card are no longer pushed down by the
+  host's paragraph margins (`margin: 0` on `.settings-block-title`), the card stack is tighter, and
+  collapsed cards on the Data tab (e.g. Clean up) fill their grid row with the hint at the bottom
+  edge instead of leaving an empty strip.
 
 ### Fixed
 
 - Contact avatar initials no longer split UTF-16 surrogate pairs: a last name
   starting with an emoji (e.g. 💕) renders the full emoji instead of a broken
-  unicode box (issue #1).
+  Unicode box (issue #1).
 - Events in January–March no longer display one hour late: the generated
   VTIMEZONE window now starts one year before the event year, so times before
   the first DST transition of the year resolve to standard time instead of
@@ -24,8 +66,42 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   an event across a year boundary regenerates the zone instead of keeping the
   stale one. Zones written by other clients (Thunderbird, Apple, …) have no
   marker and are still left untouched (issue #4c). Note: zones written by
-  Planner ≤ 1.0.1 also have no marker and are treated as foreign — they are
+  Planner ≤ 1.0.1 also have no marker and are treated as foreign: they are
   kept as-is until the event is next saved with the new version.
+- A failed share no longer looks like a success: the error message is shown and the confirmation
+  stays open (a rejected `onConfirm`), so the share can be retried.
+- Re-sharing a calendar with someone who left it no longer reports a 409 conflict: the leftover share
+  row is removed and created again, which sends a fresh invitation.
+- Cancelling the share confirmation keeps the name you searched for in the people picker instead of
+  clearing the box, so it does not have to be typed again.
+- vCard category parsing now combines repeated `CATEGORIES` properties and respects escaped commas,
+  preventing categories from being lost when an imported contact is edited.
+- Contacts list category headings now match contact-name text size, while contact rows and avatars
+  are more compact.
+- The category-creation label, input and button now fit on one row.
+- The contact view selector spans the list column, with the contact detail panel aligned alongside
+  it.
+- Task lists (collections that only accept VTODO) no longer show up as calendars: the VEVENT filter
+  now lives centrally in the calendar service and covers the calendar chips, Settings → Data and
+  the sharing groups. A collection without a `supported-calendar-component-set` still counts as
+  accepting events (server default). The first-run default calendar is now only auto-created when
+  the account has no collection at all (unfiltered discovery): a user with only task lists keeps
+  their setup, and no empty calendar is written onto the server just by opening Settings → Data.
+- App dialogs now render below platform modals: six overlays (import, task, contact, contacts
+  tools, share, collections card) sit one step below the host modal layer
+  (`calc(var(--z-index-modal, 9999) - 1)`), and the remaining dialogs use the shared modal layer
+  (z-index 100), which host modals still cover, so confirmations dispatched through the host always
+  render on top.
+- A dialog covered by a platform modal no longer closes on Escape or pulls keyboard focus back:
+  while a host modal is open, the covered dialog leaves the keyboard to the host and responds
+  again once the host modal closes.
+- High-priority task badges now use a rose tint derived from the error token, deliberately weaker
+  than the filled Overdue badge so both stay distinguishable when a task shows both; medium and
+  low priorities keep the neutral badge.
+- Avatar initials in the sharing UI (people picker, share dialog, calendar lists) no longer split
+  UTF-16 surrogate pairs: the issue #1 fix now covers the sharing views too.
+- Calendar week and day view: in taller event blocks the title wraps onto a second line instead of
+  being cut off with an ellipsis. Blocks under 72 px and the month view keep the ellipsis.
 
 ## [1.0.1] - 2026-11-24
 
@@ -42,7 +118,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Primary buttons and selection states use OpenCloud's own colours instead of purple.
 - Settings: cards are clearly separated in dark mode, headings are spaced evenly, selects without a
   gear take the full width, the Navigation row has its own hint, the collapsed "Clean up" card says
-  what it holds, and Devices lists the server address for apps with auto-discovery.
+  what it holds, and Sync lists the server address for apps with auto-discovery.
 
 ### Fixed
 
@@ -132,6 +208,7 @@ and proxies on the same origin, so the app has no server component and no databa
   extensions; the German UI addresses the user formally ("Sie"), like OpenCloud itself.
 - Counts use `$ngettext` with real singular and plural forms instead of an "(s)" suffix.
 
-[Unreleased]: https://github.com/r1cht4/opencloud-planner/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/r1cht4/opencloud-planner/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/r1cht4/opencloud-planner/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/r1cht4/opencloud-planner/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/r1cht4/opencloud-planner/releases/tag/v1.0.0

@@ -12,47 +12,118 @@
 
       <p v-if="!calendars.length" class="card-hint">{{ $gettext('No calendars found.') }}</p>
 
-      <ul v-else class="collection-list">
-        <li v-for="cal in calendars" :key="cal.url" class="collection-row">
-          <span class="swatch" :style="{ backgroundColor: hex6(cal.color) }" aria-hidden="true" />
-          <span class="collection-name" :title="cal.displayName">{{ cal.displayName }}</span>
-          <span v-if="isBirthdayCalendar(cal.url)" class="badge">
-            {{ $gettext('Birthday calendar') }}
-          </span>
-          <span class="row-actions">
-            <input
-              type="color"
-              class="color-input"
-              :value="hex6(cal.color)"
-              :aria-label="`${$gettext('Color')}: ${cal.displayName}`"
-              :title="$gettext('Color')"
-              @change="onColorChange(cal, $event)"
-            />
-            <oc-button
-              appearance="raw"
-              size="small"
-              :aria-label="`${$gettext('Rename')} ${cal.displayName}`"
-              :title="$gettext('Rename')"
-              @click="openRename('calendar', cal)"
-            >
-              <oc-icon name="pencil" size="small" />
-            </oc-button>
-            <oc-button
-              appearance="raw"
-              size="small"
-              :disabled="lastCalendar"
-              :aria-label="`${$gettext('Delete')} ${cal.displayName}`"
-              :aria-description="lastCalendar ? $gettext('At least one calendar must remain.') : ''"
-              :title="
-                lastCalendar ? $gettext('At least one calendar must remain.') : $gettext('Delete')
-              "
-              @click="confirmDelete('calendar', cal)"
-            >
-              <oc-icon name="delete-bin" size="small" />
-            </oc-button>
-          </span>
+      <div v-else class="calendar-groups">
+        <div v-for="group in calendarGroups" :key="group.key" class="calendar-group">
+          <h4 class="group-subtitle">{{ group.title }}</h4>
+          <ul class="collection-list">
+            <li v-for="cal in group.calendars" :key="cal.url" class="collection-row">
+              <span
+                class="swatch"
+                :style="{ backgroundColor: hex6(cal.color) }"
+                aria-hidden="true"
+              />
+              <span class="collection-name" :title="cal.displayName">{{ cal.displayName }}</span>
+              <span v-if="isBirthdayCalendar(cal.url)" class="badge">
+                {{ $gettext('Birthday calendar') }}
+              </span>
+              <span class="row-actions">
+                <oc-button
+                  v-if="sharing && !incomingFor(cal.url) && !isBirthdayCalendar(cal.url)"
+                  appearance="raw"
+                  size="small"
+                  :aria-label="`${$gettext('Share')} ${cal.displayName}`"
+                  :title="$gettext('Share')"
+                  @click="shareTarget = cal"
+                >
+                  <oc-icon name="user-add" size="small" />
+                </oc-button>
+                <input
+                  type="color"
+                  class="color-input"
+                  :value="hex6(cal.color)"
+                  :aria-label="`${$gettext('Color')}: ${cal.displayName}`"
+                  :title="$gettext('Color')"
+                  @change="onColorChange(cal, $event)"
+                />
+                <oc-button
+                  appearance="raw"
+                  size="small"
+                  :aria-label="`${$gettext('Rename')} ${cal.displayName}`"
+                  :title="$gettext('Rename')"
+                  @click="openRename('calendar', cal)"
+                >
+                  <oc-icon name="pencil" size="small" />
+                </oc-button>
+                <oc-button
+                  v-if="incomingFor(cal.url)"
+                  appearance="raw"
+                  size="small"
+                  :aria-label="`${$gettext('Leave')} ${cal.displayName}`"
+                  :title="$gettext('Leave')"
+                  @click="accept(incomingFor(cal.url)!, false, cal.displayName)"
+                >
+                  <oc-icon name="logout-box" size="small" />
+                </oc-button>
+                <!-- Delete only for a calendar we know is ours: without the sharing API
+                     a mapped share cannot be told apart from an own calendar, and a
+                     DELETE on it answers 403 after a "deleted permanently" dialog. -->
+                <oc-button
+                  v-else-if="sharing"
+                  appearance="raw"
+                  size="small"
+                  :disabled="lastCalendar"
+                  :aria-label="`${$gettext('Delete')} ${cal.displayName}`"
+                  :aria-description="
+                    lastCalendar ? $gettext('At least one calendar must remain.') : ''
+                  "
+                  :title="
+                    lastCalendar
+                      ? $gettext('At least one calendar must remain.')
+                      : $gettext('Delete')
+                  "
+                  @click="confirmDelete('calendar', cal)"
+                >
+                  <oc-icon name="delete-bin" size="small" />
+                </oc-button>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <ul v-if="invitations.length" class="collection-list invitations">
+        <li v-for="share in invitations" :key="share.PathOrToken" class="invitation">
+          <oc-icon name="user-add" size="small" />
+          <span class="collection-name">{{ shareLabel(share) }}</span>
+          <span class="badge">{{ $gettext('Invitation pending') }}</span>
+          <oc-button appearance="outline" size="small" @click="accept(share, true)">
+            {{ $gettext('Accept') }}
+          </oc-button>
         </li>
       </ul>
+
+      <!-- Calendars the user left: the row still exists on the server and
+           re-accepting it works, so it stays reachable instead of silently
+           turning back into an invitation (F4). -->
+      <h4 v-if="leftShares.length" class="group-subtitle">{{ $gettext('Left calendars') }}</h4>
+      <ul v-if="leftShares.length" class="collection-list left-invitations">
+        <li v-for="share in leftShares" :key="share.PathOrToken" class="invitation left-invitation">
+          <oc-icon name="logout-box" size="small" />
+          <span class="collection-name">{{ shareLabel(share) }}</span>
+          <oc-button appearance="outline" size="small" @click="accept(share, true)">
+            {{ $gettext('Rejoin') }}
+          </oc-button>
+        </li>
+      </ul>
+
+      <ShareDialog
+        v-if="shareTarget && sharing"
+        :context="sharing"
+        :calendar="shareTarget"
+        :shares="sharesOf(shareTarget.url)"
+        @close="shareTarget = null"
+        @changed="loadShares"
+      />
 
       <p v-if="lastCalendar" class="card-hint">
         {{ $gettext('At least one calendar must remain.') }}
@@ -144,6 +215,33 @@
             />
           </label>
 
+          <div v-if="dialogMode === 'create-calendar' && sharing" class="form-field">
+            <span class="form-label">{{ $gettext('Share with (optional)') }}</span>
+            <ul v-if="invitees.length" class="chips">
+              <li v-for="invitee in invitees" :key="invitee.id" class="chip">
+                <PersonAvatar :name="invitee.displayName" />
+                <span>{{ invitee.displayName }}</span>
+                <span class="chip-role">
+                  {{ invitee.canEdit ? $gettext('Can edit') : $gettext('Can view') }}
+                </span>
+                <button
+                  type="button"
+                  class="chip-remove"
+                  :aria-label="`${$gettext('Remove')} ${invitee.displayName}`"
+                  @click="invitees = invitees.filter((i) => i.id !== invitee.id)"
+                >
+                  ×
+                </button>
+              </li>
+            </ul>
+            <PeoplePicker
+              ref="invitePicker"
+              :exclude="[sharing.me, ...invitees.map((i) => i.id)]"
+              :disabled="busy"
+              @pick="addInvitee"
+            />
+          </div>
+
           <p v-if="busy" class="card-hint" role="status">{{ $gettext('Saving…') }}</p>
 
           <div class="modal-actions">
@@ -168,14 +266,35 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { useMessages, useModals } from '@opencloud-eu/web-pkg'
+import { useMessages, useModals, useUserStore } from '@opencloud-eu/web-pkg'
 import { useCalendarService } from '../composables/useCalendarService'
 import { DEFAULT_CALENDAR_COLOR } from '../composables/colorUtils'
 import { useContactsService } from '../composables/useContactsService'
 import { useDAVClient } from '../composables/useDAVClient'
 import {
+  clearShareLeft,
+  createShare,
+  hasLeftShare,
+  isAccepted,
+  leftShareName,
+  listShares,
+  markShareLeft,
+  pruneLeftMarkers,
+  removeShare,
+  setShareAccepted,
+  sharePath,
+  sharingContext,
+  type Person,
+  type Share,
+  type SharingContext
+} from '../composables/sharing'
+import PeoplePicker from './PeoplePicker.vue'
+import PersonAvatar from './PersonAvatar.vue'
+import ShareDialog from './ShareDialog.vue'
+import {
   createAddressBook,
   createCalendar,
+  davStatusOf,
   deleteCollection,
   normalizeHexColor,
   renameCollection,
@@ -206,6 +325,8 @@ const dialogMode = ref<DialogMode | null>(null)
 const formName = ref('')
 const formColor = ref(DEFAULT_CALENDAR_COLOR)
 const busy = ref(false)
+/** People to share a new calendar with once it exists. */
+const invitees = ref<Array<Person & { canEdit: boolean }>>([])
 const renameTarget = ref<{ kind: CollectionKind; url: string } | null>(null)
 
 const isDialogOpen = computed(() => dialogMode.value !== null)
@@ -225,7 +346,108 @@ const dialogTitle = computed(() => {
   }
 })
 
-const lastCalendar = computed(() => calendars.value.length <= 1)
+/** Null while sharing is unavailable (switched off on the server). */
+const sharing = ref<SharingContext | null>(null)
+const shares = ref<Share[]>([])
+const shareTarget = ref<CalendarCollection | null>(null)
+/** The picker of the create dialog, cleared after each added person. */
+const invitePicker = ref<{ clearSearch: () => void } | null>(null)
+
+/**
+ * Shares addressed to me that I have not accepted (yet). A share I *left* is
+ * flag-identical on the server, so the local marker is what keeps it out of this
+ * list — otherwise every reload brought the invitation back (F4).
+ */
+const invitations = computed(() =>
+  shares.value.filter((s) => s.User === sharing.value?.me && !isAccepted(s) && !hasLeftShare(s))
+)
+
+/** The inverse of `invitations`: calendars I left, offered for rejoining. */
+const leftShares = computed(() =>
+  shares.value.filter((s) => s.User === sharing.value?.me && !isAccepted(s) && hasLeftShare(s))
+)
+
+function incomingFor(url: string): Share | undefined {
+  const ctx = sharing.value
+  if (!ctx) return undefined
+  const path = sharePath(ctx, url)
+  return shares.value.find((s) => s.User === ctx.me && s.PathOrToken === path)
+}
+
+/**
+ * Own and incoming shared calendars are listed separately: a calendar somebody
+ * else owns only carried a small badge before, which made the list look like one
+ * flat set of "your" calendars. An empty group is dropped, so a user without
+ * incoming shares keeps a single list and no empty heading.
+ *
+ * The heading says "Shared with me" (first person, like "My calendars"); the row
+ * badge that repeated it — and before that said "Shared with you" — is gone,
+ * because the group already says what the badge said.
+ */
+const calendarGroups = computed(() => {
+  const own: CalendarCollection[] = []
+  const shared: CalendarCollection[] = []
+  for (const cal of calendars.value) (incomingFor(cal.url) ? shared : own).push(cal)
+  return [
+    { key: 'own', title: $gettext('My calendars'), calendars: own },
+    { key: 'shared', title: $gettext('Shared with me'), calendars: shared }
+  ].filter((group) => group.calendars.length > 0)
+})
+
+/**
+ * Label of a share row: the name the owner set, then the name remembered when
+ * the calendar was left (a left row comes back from the server without
+ * `D:displayname`), then the generic fallback.
+ */
+function shareLabel(share: Share): string {
+  return (
+    share.Properties?.['D:displayname'] ||
+    leftShareName(share.PathOrToken) ||
+    $gettext('Shared calendar')
+  )
+}
+
+function sharesOf(url: string): Share[] {
+  const ctx = sharing.value
+  if (!ctx) return []
+  const path = sharePath(ctx, url)
+  return shares.value.filter((s) => s.Owner === ctx.me && s.PathMapped === path)
+}
+
+async function loadShares() {
+  try {
+    const ctx = await sharingContext()
+    shares.value = ctx ? await listShares(ctx) : []
+    sharing.value = ctx
+    // Rows the owner deleted or re-created leave a marker behind; the listed
+    // rows are the only ones that can still come back as an invitation. An
+    // empty answer is not pruned: `map/list` says `not-found` both for "no
+    // shares" and while the sharing API is only half readable.
+    if (shares.value.length) pruneLeftMarkers(shares.value.map((s) => s.PathOrToken))
+  } catch {
+    sharing.value = null
+    shares.value = []
+  }
+}
+
+async function accept(share: Share, accepted: boolean, name?: string) {
+  if (!sharing.value) return
+  try {
+    await setShareAccepted(sharing.value, share, accepted)
+    // Leaving and joining look the same on the server (only the owner may
+    // delete a row), so the local marker carries the difference — including the
+    // name: once the row is hidden the server stops sending `D:displayname`.
+    if (accepted) clearShareLeft(share)
+    else markShareLeft(share, name || share.Properties?.['D:displayname'])
+    await refresh()
+  } catch (err) {
+    console.warn('[planner] updating share failed:', err)
+    showErrorMessage({ title: $gettext('Could not update the shared calendar') })
+  }
+}
+
+// Calendars shared with me do not count: one of my own must remain.
+const lastCalendar = computed(() => calendars.value.filter((c) => !incomingFor(c.url)).length <= 1)
 const lastAddressBook = computed(() => addressBooks.value.length <= 1)
 
 function hex6(color: string): string {
@@ -247,6 +469,7 @@ function isBirthdayCalendar(url: string): boolean {
 async function refresh() {
   await fetchCalendars()
   await fetchAddressBooks()
+  await loadShares()
   emit('changed')
 }
 
@@ -254,11 +477,22 @@ onMounted(refresh)
 
 useModalA11y(dialogPanelRef, isDialogOpen, { onClose: closeDialog })
 
+/**
+ * Invitees for a calendar that does not exist yet are collected as chips, i.e.
+ * without a confirmation, so the search box is cleared right away — unlike the
+ * share dialog, where a cancelled confirmation keeps it (see `PeoplePicker`).
+ */
+function addInvitee(person: Person, canEdit: boolean) {
+  invitees.value.push({ ...person, canEdit })
+  invitePicker.value?.clearSearch()
+}
+
 function openCreate(kind: CollectionKind) {
   renameTarget.value = null
   dialogMode.value = kind === 'calendar' ? 'create-calendar' : 'create-addressbook'
   formName.value = ''
   formColor.value = DEFAULT_CALENDAR_COLOR
+  invitees.value = []
 }
 
 function openRename(kind: CollectionKind, collection: CalendarCollection | AddressBook) {
@@ -286,8 +520,9 @@ async function submitDialog() {
         title: kind === 'calendar' ? $gettext('Calendar renamed') : $gettext('Address book renamed')
       })
     } else if (dialogMode.value === 'create-calendar') {
-      await createCalendar(name, formColor.value)
+      const url = await createCalendar(name, formColor.value)
       showMessage({ title: $gettext('Calendar created') })
+      await shareNewCalendar({ url, displayName: name })
     } else if (dialogMode.value === 'create-addressbook') {
       await createAddressBook(name)
       showMessage({ title: $gettext('Address book created') })
@@ -314,6 +549,23 @@ async function submitDialog() {
   }
 }
 
+/** The calendar already exists here, so a failed share is reported on its own. */
+async function shareNewCalendar(calendar: { url: string; displayName: string }) {
+  const ctx = sharing.value
+  if (!ctx || !invitees.value.length) return
+  const owner = useUserStore().user?.displayName ?? ''
+  for (const { id, canEdit, displayName } of invitees.value) {
+    try {
+      await createShare(ctx, calendar, id, canEdit, owner)
+    } catch (err) {
+      console.warn('[planner] sharing new calendar failed:', err)
+      showErrorMessage({
+        title: $gettext('Could not share calendar with %{name}', { name: displayName })
+      })
+    }
+  }
+}
+
 async function onColorChange(cal: CalendarCollection, e: Event) {
   const input = e.target as HTMLInputElement
   const color = normalizeHexColor(input.value)
@@ -327,6 +579,32 @@ async function onColorChange(cal: CalendarCollection, e: Event) {
     // Restore the previous swatch so the UI does not lie about the server state.
     input.value = hex6(cal.color)
     showErrorMessage({ title: $gettext('Could not change calendar color') })
+  }
+}
+
+/**
+ * Delete a calendar that may still be shared.
+ *
+ * Try the DELETE first: it is the only request needed in the normal case. Only
+ * when Radicale refuses with 409 are the shares in the way, and only then are
+ * they removed — before that, dropping them would silently take the calendar
+ * away from people who could have kept it.
+ */
+async function deleteCalendarWithShares(url: string): Promise<void> {
+  try {
+    await deleteCollection(url)
+    return
+  } catch (err) {
+    // 409: the calendar is still shared. Anything else (network, 403, 5xx) is
+    // not ours to repair by removing shares.
+    if (davStatusOf(err) !== 409) throw err
+    const ctx = sharing.value
+    // Without the sharing API the shares cannot be listed or removed.
+    if (!ctx) throw err
+    for (const share of sharesOf(url)) {
+      await removeShare(ctx, share)
+    }
+    await deleteCollection(url)
   }
 }
 
@@ -348,7 +626,11 @@ function confirmDelete(kind: CollectionKind, collection: CalendarCollection | Ad
     confirmText: $gettext('Delete'),
     async onConfirm() {
       try {
-        await deleteCollection(collection.url)
+        if (kind === 'calendar') {
+          await deleteCalendarWithShares(collection.url)
+        } else {
+          await deleteCollection(collection.url)
+        }
       } catch (err) {
         console.warn('[planner] delete collection failed:', err)
         showErrorMessage({
@@ -420,6 +702,26 @@ function confirmDelete(kind: CollectionKind, collection: CalendarCollection | Ad
   color: var(--oc-role-on-surface, #191c1d);
 }
 
+/* "My calendars" / "Shared with me": a quieter level under the group title. */
+.calendar-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calendar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.group-subtitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--oc-role-on-surface-variant, #40484c);
+}
+
 .collection-list {
   list-style: none;
   margin: 0;
@@ -466,10 +768,61 @@ function confirmDelete(kind: CollectionKind, collection: CalendarCollection | Ad
   white-space: nowrap;
 }
 
+.invitation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: var(--oc-role-secondary-container, #e6ebed);
+}
+
+/* A calendar that was left: quieter than a fresh invitation. */
+.left-invitation {
+  background: transparent;
+  border: 1px dashed var(--oc-role-outline-variant, #bfc8cc);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  background: var(--oc-role-secondary-container, #e6ebed);
+  font-size: 0.8125rem;
+}
+
+.chip-role {
+  color: var(--oc-role-on-surface-variant, #40484c);
+  font-size: 0.6875rem;
+}
+
+.chip-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
 .row-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  /* 8px, not 4px: the raw icon buttons sat so close that the share/rename/
+     delete actions were easy to hit by mistake (user feedback). Same rule for
+     both calendar groups and the address books — one row structure. */
+  gap: 8px;
 }
 
 .color-input {
@@ -486,7 +839,9 @@ function confirmDelete(kind: CollectionKind, collection: CalendarCollection | Ad
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  /* One step below the platform modals (`--z-index-modal`): a confirmation
+     dispatched through `useModals` has to sit on top of this overlay. */
+  z-index: calc(var(--z-index-modal, 9999) - 1);
   display: flex;
   align-items: center;
   justify-content: center;

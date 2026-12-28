@@ -229,7 +229,9 @@ async function confirm(): Promise<void> {
 .import-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  /* One step below the platform modals (`--z-index-modal`): a confirmation
+     dispatched through `useModals` has to sit on top of this overlay. */
+  z-index: calc(var(--z-index-modal, 9999) - 1);
   display: flex;
   align-items: center;
   justify-content: center;

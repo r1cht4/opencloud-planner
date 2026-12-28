@@ -153,6 +153,14 @@ export function mergeRefreshedEvents(
  */
 export const TWO_LINE_MIN_HEIGHT = 40
 export const ONE_LINE_MIN_HEIGHT = 20
+/**
+ * From here a block also has room for a *second title line* under the range
+ * time: 13 px time + 2 x 21 px line box + 6 px padding ≈ 61, rounded up to 72 so
+ * only blocks that really fit (>= 1.5 h at 48 px/h) wrap. Between 40 and 71 px
+ * the title stays on one line with the ellipsis (measured: a 48 px block cut a
+ * wrapped second line in half).
+ */
+export const TALL_WRAP_MIN_HEIGHT = 72
 
 export type EventDensityMode = 'two-line' | 'one-line' | 'block'
 
@@ -170,6 +178,33 @@ export function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+/**
+ * The range separator of a time label — an en or em dash, with whatever
+ * whitespace CLDR put around it (German/en-GB/es write `11:00–12:00`, en-US and
+ * fr write `11:00 – 12:00` with *thin* spaces, which look like none at all in a
+ * 10 px label). Deliberately no `g` flag: a label holds exactly one separator,
+ * so nothing else in the string is touched.
+ *
+ * Not included: `~`/`～` (Japanese `9時00分～10時00分` writes the separator
+ * without spaces on purpose) and the minus/hyphen.
+ */
+export const RANGE_DASH = /\s*[\u2013\u2014]\s*/u
+
+/**
+ * Give the range separator of a library time label plain spaces —
+ * `09:00–10:00 Uhr` → `09:00 – 10:00 Uhr`.
+ *
+ * Only the separator changes: colons, units ("Uhr", "分") and the AM/PM of a
+ * 12 h locale stay as CLDR produced them, so there is no "9:00 AM – 10:00 AM"
+ * doubling. The input is the library's own `info.timeText`, built from the
+ * already-clipped chunk, so multi-day events keep their per-column ranges
+ * (`22:00–00:00` / `00:00–08:00`) and a zero-duration or start-only label
+ * (no dash in the string) passes through unchanged.
+ */
+export function normalizeRangeSeparator(text: string): string {
+  return text.replace(RANGE_DASH, ' – ')
 }
 
 /**
@@ -194,7 +229,14 @@ export function eventBlockHtml(title: string, rangeText: string, startText: stri
  */
 export function tagEventElement(el: HTMLElement | null | undefined, isTimeGrid: boolean): void {
   if (!el) return
-  el.classList.remove('ec-event--two-line', 'ec-event--one-line', 'ec-event--block')
+  el.classList.remove(
+    'ec-event--two-line',
+    'ec-event--one-line',
+    'ec-event--block',
+    'ec-event--tall'
+  )
   if (!isTimeGrid || !el.querySelector('.ec-event-time')) return
   el.classList.add(`ec-event--${eventDensityMode(el.clientHeight)}`)
+  // Only these blocks may wrap the title onto a second line (see the CSS).
+  if (el.clientHeight >= TALL_WRAP_MIN_HEIGHT) el.classList.add('ec-event--tall')
 }

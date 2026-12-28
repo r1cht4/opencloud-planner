@@ -98,6 +98,7 @@ type TestContact = {
   first: string
   last: string
   bday?: string
+  categories?: string[]
 }
 
 const CONTACTS: TestContact[] = [
@@ -117,6 +118,7 @@ function vcard(contact: TestContact): string {
     `FN:${contact.fn}`,
     `N:${contact.last};${contact.first};;;`,
     ...(contact.bday ? [`BDAY:${contact.bday}`] : []),
+    ...(contact.categories?.length ? [`CATEGORIES:${contact.categories.join(',')}`] : []),
     'END:VCARD'
   ].join('\r\n')
 }
@@ -138,7 +140,13 @@ ${currentContacts
 </d:multistatus>`
 }
 
-function stubFetch(): Array<{ method: string; url: string; body: string }> {
+/** An address book without contacts (the second book in the race tests). */
+const emptyAddressBookXml = `<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"></d:multistatus>`
+
+function stubFetch(
+  options: { putBarrier?: Promise<void>; emptyBooks?: string[] } = {}
+): Array<{ method: string; url: string; body: string }> {
   const calls: Array<{ method: string; url: string; body: string }> = []
   vi.stubGlobal(
     'fetch',
@@ -156,8 +164,15 @@ function stubFetch(): Array<{ method: string; url: string; body: string }> {
         if (body.includes('current-user-principal')) return respond(207, principalXml)
         return respond(207, addressBooksXml)
       }
-      if (method === 'REPORT') return respond(207, reportXml())
-      if (method === 'PUT') return respond(204)
+      if (method === 'REPORT') {
+        const empty = (options.emptyBooks ?? []).includes(String(url))
+        return respond(207, empty ? emptyAddressBookXml : reportXml())
+      }
+      if (method === 'PUT') {
+        // Lets a test hold the write open (address-book race, L-2/L-4).
+        if (options.putBarrier) await options.putBarrier
+        return respond(204)
+      }
       return respond(404)
     })
   )
@@ -171,16 +186,18 @@ async function mountContacts(): Promise<VueWrapper> {
     global: {
       stubs: {
         ContactDetail: true,
+        CategoryManagerDialog: true,
         PageHeaderActions: true,
         'oc-icon': true,
         'oc-button': true,
         'oc-spinner': true,
         'oc-text-input': true,
+        'oc-textarea': true,
         'oc-select': true
       }
     }
   })
-  await vi.waitFor(() => expect(wrapper!.findAll('.contact-row').length).toBe(3), {
+  await vi.waitFor(() => expect(wrapper!.findAll('.contact-row').length).toBeGreaterThan(0), {
     timeout: 10_000
   })
   return wrapper
@@ -188,6 +205,12 @@ async function mountContacts(): Promise<VueWrapper> {
 
 function listedNames(view: VueWrapper): string[] {
   return view.findAll('.contact-name').map((node) => node.text())
+}
+
+async function expandContactGroups(view: VueWrapper): Promise<void> {
+  for (const group of view.findAll('.category-group-toggle')) {
+    await group.trigger('click')
+  }
 }
 
 beforeEach(() => {
@@ -253,10 +276,105 @@ describe('Contacts view keeps year-less birthdays', () => {
 })
 
 describe('Contacts view honours the contacts settings', () => {
+  it('shows all contacts by default and can group multi-category contacts', async () => {
+    currentContacts = [
+      {
+        uid: 'ada',
+        fn: 'Ada Lovelace',
+        first: 'Ada',
+        last: 'Lovelace',
+        categories: ['Family', 'Work']
+      },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] },
+      { uid: 'zoe', fn: 'Zoe Adams', first: 'Zoe', last: 'Adams' }
+    ]
+    stubFetch()
+    const view = await mountContacts()
+
+    expect(view.findAll('.category-group-toggle')).toHaveLength(0)
+    expect(view.findAll('.contact-row')).toHaveLength(3)
+    expect(listedNames(view)).toEqual(['Zoe Adams', 'Grace Hopper', 'Ada Lovelace'])
+
+    await view.findAll('.contact-view-toggle button')[1].trigger('click')
+    expect(
+      view
+        .findAll('.category-group-toggle')
+        .every((group) => group.attributes('aria-expanded') === 'false')
+    ).toBe(true)
+    expect(view.findAll('.contact-row')).toHaveLength(0)
+    await expandContactGroups(view)
+
+    expect(view.findAll('.contact-row')).toHaveLength(4)
+    expect(view.findAll('.category-group-toggle').map((node) => node.text())).toEqual([
+      'Family (1)',
+      'Work (2)',
+      'Uncategorized (1)'
+    ])
+    expect(listedNames(view)).toContain('Ada Lovelace')
+    expect(listedNames(view)).toContain('Grace Hopper')
+    expect(listedNames(view)).toContain('Zoe Adams')
+
+    await view.findAll('.contact-view-toggle button')[0].trigger('click')
+    expect(view.findAll('.contact-row')).toHaveLength(3)
+    expect(new Set(listedNames(view)).size).toBe(3)
+  })
+
+  it('lets the editor remove one category without dropping the others', async () => {
+    currentContacts = [
+      {
+        uid: 'ada',
+        fn: 'Ada Lovelace',
+        first: 'Ada',
+        last: 'Lovelace',
+        categories: ['Family', 'Work']
+      },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper' },
+      { uid: 'zoe', fn: 'Zoe Adams', first: 'Zoe', last: 'Adams' }
+    ]
+    const calls = stubFetch()
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as {
+      openEditDialog: (contact: Record<string, unknown>) => void
+      displayContacts: Record<string, unknown>[]
+    }
+    setupState.openEditDialog(
+      setupState.displayContacts.find((contact) => contact.id === 'ada') as Record<string, unknown>
+    )
+    await nextTick()
+
+    const categoryChips = document.body.querySelectorAll('.category-chip')
+    expect([...categoryChips].map((chip) => chip.textContent?.trim())).toEqual(['Family', 'Work'])
+    const removeCategoryButton = categoryChips[0].querySelector('button') as HTMLButtonElement
+    removeCategoryButton.click()
+    const editForm = document.body.querySelector('form.modal-form') as HTMLFormElement
+    editForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'PUT' && call.body.includes('CATEGORIES:Work'))
+      ).toBe(true)
+    )
+  })
+
+  it('persists newly created categories per address book', async () => {
+    stubFetch()
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as { createCategory: (name: string) => Promise<boolean> }
+
+    expect(await setupState.createCategory('Clients')).toBe(true)
+    expect(settingsState.calls).toContainEqual([
+      'contacts.categoryCatalog',
+      { [BOOK_PERSONAL]: ['Clients'] }
+    ])
+  })
+
   it('contacts sorted by firstName', async () => {
     setMockSettingsDocument(settingsState, { contacts: { sortBy: 'firstName' } })
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
 
     expect(listedNames(view)).toEqual(['Ada Lovelace', 'Grace Hopper', 'Zoe Adams'])
   })
@@ -264,6 +382,7 @@ describe('Contacts view honours the contacts settings', () => {
   it('sorts by last name by default', async () => {
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
 
     expect(listedNames(view)).toEqual(['Zoe Adams', 'Grace Hopper', 'Ada Lovelace'])
   })
@@ -274,6 +393,7 @@ describe('Contacts view honours the contacts settings', () => {
     })
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
 
     expect(listedNames(view)).toEqual(['Lovelace, Ada', 'Hopper, Grace', 'Adams, Zoe'])
     // Only the list is formatted — the detail pane keeps the stored name.
@@ -293,12 +413,252 @@ describe('Contacts view honours the contacts settings', () => {
   it('feeds a settings change into the list without reloading', async () => {
     stubFetch()
     const view = await mountContacts()
+    await expandContactGroups(view)
     expect(listedNames(view)[0]).toBe('Zoe Adams')
 
     setMockSettingsDocument(settingsState, { contacts: { sortBy: 'firstName' } })
     await vi.waitFor(() => expect(listedNames(view)[0]).toBe('Ada Lovelace'), {
       timeout: 10_000
     })
+  })
+
+  it('keeps an expanded category group open when the settings change (H-1)', async () => {
+    currentContacts = [
+      {
+        uid: 'ada',
+        fn: 'Ada Lovelace',
+        first: 'Ada',
+        last: 'Lovelace',
+        categories: ['Family', 'Work']
+      },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    stubFetch()
+    const view = await mountContacts()
+    await view.findAll('.contact-view-toggle button')[1].trigger('click')
+    await expandContactGroups(view)
+    const expanded = (): Array<string | undefined> =>
+      view.findAll('.category-group-toggle').map((node) => node.attributes('aria-expanded'))
+    expect(expanded()).toEqual(['true', 'true'])
+    expect(view.findAll('.contact-row')).toHaveLength(3)
+
+    // An unrelated settings write recomputes `categoryOptions` with the same
+    // names — the groups the user opened must stay open.
+    setMockSettingsDocument(settingsState, { contacts: { sortBy: 'firstName' } })
+    await vi.waitFor(() => expect(listedNames(view)[0]).toBe('Ada Lovelace'), {
+      timeout: 10_000
+    })
+
+    expect(expanded()).toEqual(['true', 'true'])
+    expect(view.findAll('.contact-row')).toHaveLength(3)
+  })
+
+  it('collapses only a category that newly appeared (H-1)', async () => {
+    currentContacts = [
+      { uid: 'ada', fn: 'Ada Lovelace', first: 'Ada', last: 'Lovelace', categories: ['Work'] },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    stubFetch()
+    const view = await mountContacts()
+    await view.findAll('.contact-view-toggle button')[1].trigger('click')
+    await expandContactGroups(view)
+    expect(view.findAll('.contact-row')).toHaveLength(2)
+
+    // A category created in the manager (stored in the catalog) appears collapsed
+    // while the existing group keeps its expanded state.
+    setMockSettingsDocument(settingsState, {
+      contacts: { categoryCatalog: { [BOOK_PERSONAL]: ['Clients'] } }
+    })
+    await vi.waitFor(
+      () =>
+        expect(view.findAll('.category-group-toggle').map((node) => node.text())).toEqual([
+          'Clients (0)',
+          'Work (2)'
+        ]),
+      { timeout: 10_000 }
+    )
+    expect(
+      view.findAll('.category-group-toggle').map((node) => node.attributes('aria-expanded'))
+    ).toEqual(['false', 'true'])
+    expect(view.findAll('.contact-row')).toHaveLength(2)
+  })
+
+  it('keeps an expanded group open when the first-seen casing flips (M-3)', async () => {
+    currentContacts = [
+      { uid: 'ada', fn: 'Ada Lovelace', first: 'Ada', last: 'Lovelace', categories: ['Work'] },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    stubFetch()
+    const view = await mountContacts()
+    await view.findAll('.contact-view-toggle button')[1].trigger('click')
+    await expandContactGroups(view)
+
+    const labels = (): string[] => view.findAll('.category-group-toggle').map((node) => node.text())
+    const expanded = (): Array<string | undefined> =>
+      view.findAll('.category-group-toggle').map((node) => node.attributes('aria-expanded'))
+    expect(labels()).toEqual(['Work (2)'])
+    expect(expanded()).toEqual(['true'])
+
+    // The next sync poll delivers the contacts in a different order and with a
+    // mixed casing, so `work` becomes the first-seen spelling (same category,
+    // new label). Collapse state keyed by the *raw* name would treat this as a
+    // new category and re-collapse the group the user had just opened.
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as { contacts: Array<Record<string, unknown>> }
+    const ada = setupState.contacts.find((contact) => contact.id === 'ada')!
+    const grace = setupState.contacts.find((contact) => contact.id === 'grace')!
+    setupState.contacts = [
+      { ...grace, categories: ['work'] },
+      { ...ada, categories: ['Work'] }
+    ]
+    await vi.waitFor(() => expect(labels()).toEqual(['work (2)']), { timeout: 10_000 })
+    expect(expanded()).toEqual(['true'])
+    expect(view.findAll('.contact-row')).toHaveLength(2)
+
+    // The identity is symmetric: collapsing the group under the new casing and
+    // flipping the casing back keeps it collapsed.
+    await view.find('.category-group-toggle').trigger('click')
+    expect(expanded()).toEqual(['false'])
+    expect(view.findAll('.contact-row')).toHaveLength(0)
+    setupState.contacts = [
+      { ...grace, categories: ['Work'] },
+      { ...ada, categories: ['Work'] }
+    ]
+    await vi.waitFor(() => expect(labels()).toEqual(['Work (2)']), { timeout: 10_000 })
+    expect(expanded()).toEqual(['false'])
+  })
+
+  it('groups `Work` and `work` as one category (M-3)', async () => {
+    // The catalog holds the casing the user created; a phone synced a contact
+    // spelling it `work`. Both belong to one group, shown as the catalog's `Work`.
+    setMockSettingsDocument(settingsState, {
+      contacts: { categoryCatalog: { [BOOK_PERSONAL]: ['Work'] } }
+    })
+    currentContacts = [
+      { uid: 'ada', fn: 'Ada Lovelace', first: 'Ada', last: 'Lovelace', categories: ['work'] },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    stubFetch()
+    const view = await mountContacts()
+    await view.findAll('.contact-view-toggle button')[1].trigger('click')
+
+    expect(view.findAll('.category-group-toggle').map((node) => node.text())).toEqual(['Work (2)'])
+    await expandContactGroups(view)
+    // Both contacts are in the one group (default order: last name).
+    expect(listedNames(view)).toEqual(['Grace Hopper', 'Ada Lovelace'])
+  })
+
+  it('renames a category in every casing and stores one spelling (M-3)', async () => {
+    setMockSettingsDocument(settingsState, {
+      contacts: { categoryCatalog: { [BOOK_PERSONAL]: ['Work'] } }
+    })
+    currentContacts = [
+      {
+        uid: 'ada',
+        fn: 'Ada Lovelace',
+        first: 'Ada',
+        last: 'Lovelace',
+        categories: ['work', 'Family']
+      },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    const calls = stubFetch()
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as {
+      renameCategory: (oldName: string, newName: string) => Promise<boolean>
+    }
+
+    expect(await setupState.renameCategory('Work', 'Clients')).toBe(true)
+
+    const putBodies = calls.filter((call) => call.method === 'PUT').map((call) => call.body)
+    expect(putBodies).toHaveLength(2)
+    // The contact that spelled it `work` is renamed too, the other category stays.
+    expect(putBodies.some((body) => body.includes('CATEGORIES:Clients,Family'))).toBe(true)
+    expect(putBodies.some((body) => body.includes('CATEGORIES:Clients'))).toBe(true)
+    expect(settingsState.calls).toContainEqual([
+      'contacts.categoryCatalog',
+      { [BOOK_PERSONAL]: ['Family', 'Clients'] }
+    ])
+  })
+
+  it('writes the category catalog to the book the edit started in (L-2)', async () => {
+    currentContacts = [
+      { uid: 'ada', fn: 'Ada Lovelace', first: 'Ada', last: 'Lovelace', categories: ['Work'] },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    let release = (): void => undefined
+    const putBarrier = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // The second book is empty, so switching to it cannot be mistaken for the
+    // book the rename is working on.
+    const calls = stubFetch({ putBarrier, emptyBooks: [BOOK_WORK] })
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as {
+      renameCategory: (oldName: string, newName: string) => Promise<boolean>
+      onAddressBookChange: (book: {
+        url: string
+        displayName: string
+        description: string
+        ctag: string
+      }) => Promise<void>
+    }
+
+    const renaming = setupState.renameCategory('Work', 'Clients')
+    await vi.waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1))
+
+    // The user switches address books while the first PUT is still open.
+    await setupState.onAddressBookChange({
+      url: BOOK_WORK,
+      displayName: 'Work',
+      description: '',
+      ctag: ''
+    })
+    release()
+
+    expect(await renaming).toBe(true)
+    // The catalog belongs to the book the rename started in, not to the new one.
+    expect(settingsState.calls).toContainEqual([
+      'contacts.categoryCatalog',
+      { [BOOK_PERSONAL]: ['Clients'] }
+    ])
+  })
+
+  it('runs one category edit at a time and reports the progress (L-4)', async () => {
+    currentContacts = [
+      { uid: 'ada', fn: 'Ada Lovelace', first: 'Ada', last: 'Lovelace', categories: ['Work'] },
+      { uid: 'grace', fn: 'Grace Hopper', first: 'Grace', last: 'Hopper', categories: ['Work'] }
+    ]
+    let release = (): void => undefined
+    const putBarrier = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const calls = stubFetch({ putBarrier })
+    const view = await mountContacts()
+    const setupState = (view.vm.$ as unknown as { setupState: Record<string, unknown> })
+      .setupState as unknown as {
+      categoryBusy: boolean
+      categoryProgress: { done: number; total: number } | null
+      renameCategory: (oldName: string, newName: string) => Promise<boolean>
+      deleteCategory: (name: string) => Promise<boolean>
+    }
+
+    const renaming = setupState.renameCategory('Work', 'Clients')
+    await vi.waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1))
+    expect(setupState.categoryBusy).toBe(true)
+    expect(setupState.categoryProgress).toEqual({ done: 0, total: 2 })
+
+    // A second click (double click on Save/Confirm) must not start a second pass.
+    expect(await setupState.deleteCategory('Work')).toBe(false)
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1)
+
+    release()
+    expect(await renaming).toBe(true)
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(2)
+    expect(setupState.categoryBusy).toBe(false)
+    expect(setupState.categoryProgress).toBeNull()
   })
 
   it('wraps the view in ConnectionGate', async () => {

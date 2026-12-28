@@ -226,7 +226,9 @@ const {
 /* Modal overlay/panel/form primitives live in `src/styles/modal.css`; this block
    only raises the stacking order and keeps the sticky action bar. */
 .modal-overlay {
-  z-index: 9999;
+  /* One step below the platform modals (`--z-index-modal`): a confirmation
+     dispatched through `useModals` has to sit on top of this overlay. */
+  z-index: calc(var(--z-index-modal, 9999) - 1);
 }
 
 .modal-title {

@@ -127,7 +127,7 @@ describe('SettingsSection', () => {
 
   it('spans both grid columns with the wide modifier', () => {
     const wide = mount(SettingsSection, {
-      props: { title: 'Devices', wide: true },
+      props: { title: 'Sync', wide: true },
       global: { stubs }
     })
     expect(wide.get('section').classes()).toContain('settings-section--wide')
@@ -267,6 +267,75 @@ describe('Settings card look (dark mode + heading spacing)', () => {
     const shared = readFileSync('src/styles/settings.css', 'utf8')
     const rule = shared.slice(shared.indexOf('.settings-blocks--column > .settings-block'))
     expect(rule.slice(0, rule.indexOf('}'))).toContain('flex: 0 0 auto')
+  })
+
+  it('keeps the collapsed card filled: heading on top, hint at the bottom end', () => {
+    // Browser feedback history, because this was decided twice:
+    //   1. the hint used to hang right under the heading and the stretched box
+    //      (Settings.vue stretches it to its grid neighbour) looked empty below;
+    //   2. centring the whole summary fixed that but moved the HEADING down,
+    //      which was explicitly not wanted;
+    //   3. the user's decision now: heading stays exactly where it was (top),
+    //      the HINT moves to the bottom end of the box.
+    // `justify-content` on the summary cannot do that — the summary is a row of
+    // [heading block][chevron], so the heading block has to take the height and
+    // distribute its two children.
+    const source = readFileSync('src/components/settings/SettingsSection.vue', 'utf8')
+    const style = source.slice(source.indexOf('<style scoped>'))
+    const ruleOf = (selector: string): string => {
+      const at = style.indexOf(`${selector} {`)
+      return at === -1 ? '' : style.slice(at, style.indexOf('}', at))
+    }
+
+    // No centring of the card any more; only the phantom gap of the hidden body.
+    const collapsed = ruleOf('.settings-section--collapsible:not([open])')
+    expect(collapsed).toContain('gap: 0')
+    expect(collapsed).not.toContain('justify-content')
+
+    // The summary fills the card and lets its children stretch …
+    const summary = ruleOf('.settings-section--collapsible:not([open]) .settings-section-summary')
+    expect(summary).toContain('flex: 1')
+    expect(summary).toContain('align-items: stretch')
+    // … so `space-between` can push the hint to the bottom (heading stays on top).
+    const heading = ruleOf('.settings-section--collapsible:not([open]) .settings-section-heading')
+    expect(heading).toContain('justify-content: space-between')
+
+    // The chevron is not stretched over the whole box height.
+    const chevron = ruleOf('.settings-section--collapsible:not([open]) .settings-section-chevron')
+    expect(chevron).toContain('align-self: center')
+
+    // Open state unchanged: summary and body stay related.
+    expect(ruleOf('.settings-section--collapsible[open]')).toContain('gap: 12px')
+
+    // The hint is still the second line of the heading block (title, hint).
+    const base = ruleOf('.settings-section-heading')
+    expect(base).toContain('flex-direction: column')
+  })
+
+  it('does not add the host paragraph margin to a card title (measured: +8px)', () => {
+    // Live measurement of Data → "Clean up": the 12px gap before a card title
+    // showed up as 20px, because the host stylesheet's `p { margin-block: … }`
+    // was added to the flex gap. `.settings-block-title` is a `p`.
+    const shared = readFileSync('src/styles/settings.css', 'utf8')
+    const at = shared.indexOf('.settings-block-title {')
+    const rule = shared.slice(at, shared.indexOf('}', at))
+    expect(rule).toContain('margin: 0')
+  })
+
+  it('keeps an opened collapsible group together and its stacked blocks close', () => {
+    // Data → Clean up: 16px between summary and body plus the 16px/8px inside the
+    // two short blocks read as separate pages, so both are tightened.
+    const section = readFileSync('src/components/settings/SettingsSection.vue', 'utf8')
+    const style = section.slice(section.indexOf('<style scoped>'))
+    const open = style.slice(style.indexOf('.settings-section--collapsible[open] {'))
+    expect(open.slice(0, open.indexOf('}'))).toContain('gap: 12px')
+
+    const shared = readFileSync('src/styles/settings.css', 'utf8')
+    const group = shared.slice(shared.indexOf('Only the stacked group'))
+    const column = group.slice(group.indexOf('.settings-blocks--column {'))
+    expect(column.slice(0, column.indexOf('}'))).toContain('gap: 10px')
+    const block = group.slice(group.indexOf('.settings-blocks--column > .settings-block {'))
+    expect(block.slice(0, block.indexOf('}'))).toContain('gap: 6px')
   })
 
   it('collapses the inline grid to one column when the trailing control is hidden', () => {

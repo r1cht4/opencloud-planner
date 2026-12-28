@@ -3,14 +3,14 @@
 How an OpenCloud admin passes configuration to the app: DAV endpoint overrides, which apps are
 offered, default settings for all users, and settings users may not change.
 
-All of it is optional — with no configuration at all the app works out of the box against the
+All of it is optional: with no configuration at all the app works out of the box against the
 same-origin `/caldav/` and `/carddav/` endpoints.
 
 ---
 
 ## 1. How the config reaches the app
 
-OpenCloud web reads an **application config file** on the server — by default
+OpenCloud web reads an **application config file** on the server: by default
 `/etc/opencloud/apps.yaml` (override the path with the `WEB_UI_CONFIG_FILE` environment variable
 of the `opencloud` service). The file is a YAML map keyed by **app id**:
 
@@ -22,7 +22,7 @@ planner:
     carddavUrl: /carddav
 ```
 
-(The app itself needs no entry here — it is discovered from its `manifest.json` in the apps
+(The app itself needs no entry here: it is discovered from its `manifest.json` in the apps
 folder; the entry above only exists to carry `config`.)
 
 OpenCloud serves the `config:` block of the `planner` entry to the web UI
@@ -96,7 +96,7 @@ values (`src/settings/schema.ts`):
 
 Collection URLs (`defaultCalendar`, `defaultAddressBook`, `tasks.defaultCalendar`,
 `birthdays.calendar`) are full DAV paths as returned by the server, e.g.
-`/caldav/<user-uuid>/personal/` — never a display name, because collections can be renamed.
+`/caldav/<user-uuid>/personal/`: never a display name, because collections can be renamed.
 
 ---
 
@@ -111,7 +111,7 @@ Per settings path, the effective value is the first valid candidate of:
 
 User settings live in one JSON document in a dead property on the user's Radicale principal, so
 they follow the user across devices; the admin config applies on top of whatever the user stored.
-Values of the wrong type never reach the app — they fall through to the next level.
+Values of the wrong type never reach the app: they fall through to the next level.
 
 ---
 

@@ -83,6 +83,23 @@ describe('resolveSettings', () => {
     expect(settings.calendar.defaultView).toBe('month')
   })
 
+  it('resolves a valid per-address-book category catalog and rejects invalid entries', () => {
+    const bookUrl = 'https://dav.example/carddav/user/contacts/'
+
+    expect(
+      resolveSettings({ contacts: { categoryCatalog: { [bookUrl]: ['Family', 'Work'] } } }, {})
+        .contacts.categoryCatalog
+    ).toEqual({ [bookUrl]: ['Family', 'Work'] })
+    expect(
+      resolveSettings({ contacts: { categoryCatalog: { [bookUrl]: [' Family '] } } }, {}).contacts
+        .categoryCatalog
+    ).toEqual({})
+    expect(
+      resolveSettings({ contacts: { categoryCatalog: { [bookUrl]: [''] } } }, {}).contacts
+        .categoryCatalog
+    ).toEqual({})
+  })
+
   it('drops invalid app keys from the user list', () => {
     const settings = resolveSettings({ general: { enabledApps: ['calendar', 'mail'] } }, {})
 
@@ -345,7 +362,7 @@ describe('DEFAULT_SETTINGS', () => {
         defaultDuration: 60,
         defaultReminders: []
       },
-      contacts: { sortBy: 'lastName', displayOrder: 'firstLast' },
+      contacts: { sortBy: 'lastName', displayOrder: 'firstLast', categoryCatalog: {} },
       tasks: { showCompleted: false },
       birthdays: { enabled: false },
       reminders: { enabled: true }

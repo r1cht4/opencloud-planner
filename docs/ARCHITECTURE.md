@@ -16,10 +16,14 @@ Product decisions:
 
 - One package (`planner`), three apps in the app drawer, each one can also show up in the
   Files app's left sidebar (per-app user setting).
-- Settings are opened with a ⚙ button in each app header. There is no second sidebar, and Tools live inside Settings.
+- Settings are opened with a ⚙ button in each app header. There is no second sidebar, and the tools live inside Settings → Data.
 - Radicale only (what OpenCloud ships). Nothing is hardcoded, and it must work for any user on any install
   ("store-ready").
-- No sharing between users yet. User-driven sharing is the documented future step.
+- Sharing between users goes through Radicale's map-based sharing API (`/.sharing/v1/`, `src/composables/sharing.ts`);
+  the browser is the only actor, there is no server-side component of ours. Leaving a shared calendar is a flag
+  pair on the share row (`EnabledByUser`/`HiddenByUser`) that the recipient cannot delete and that looks exactly
+  like a fresh invitation, so the recipient's browser remembers "left" per share row in `localStorage`, and the
+  owner repairs the resulting 409 on re-share by deleting the row and creating it again.
 - Browser reminders (Notification API, toast fallback).
 - License Apache-2.0. Follows the official `opencloud-eu/web-extensions` release conventions.
 
@@ -130,7 +134,7 @@ scripts/store-entry.mjs   adds a released version to the App Store list (used by
   namespaces, normalised to `#RRGGBB` by one helper (`colorUtils.normalizeColor`); collection discovery is
   one module (`davCollections.ts`).
 - **UIDs/URLs.** The UID inside the data is never changed. The resource name comes from `davResourceName(uid)`:
-  the UID itself when it matches `[A-Za-z0-9._@-]+`, else its SHA-256 hex — so re-imports hit the same URL and
+  the UID itself when it matches `[A-Za-z0-9._@-]+`, else its SHA-256 hex, so re-imports hit the same URL and
   report "already exists". Existing items are always addressed by their stored `href`.
 - **Never send the token elsewhere.** All DAV traffic goes through `davFetch`/`propfind`, which refuse any origin
   other than the page and the configured caldav/carddav URLs (`assertDavOrigin`).
@@ -169,9 +173,9 @@ reload }`. `update()` is optimistic plus a 500 ms debounced PROPPATCH, with a `p
   unreachable the apps show an explanation with admin steps instead of an empty UI. Settings stays reachable.
 - **Birthdays:** a generated `birthdays/` calendar with yearly `bday-<contact uid>` events. Reconcile is idempotent
   and prunes orphans, and never prunes when any address book failed to load.
-- **Tools** (inside Settings → Tools):
+- **Tools** (inside Settings → Data):
   - collections manager
-  - "Connect your devices" (DAV URLs, link to OpenCloud's app-token page)
+  - sync setup, titled "Connect your apps" (DAV URLs, link to OpenCloud's app-token page)
   - import/export
   - backup zip + restore
   - Google CSV import/export for contacts
@@ -182,7 +186,7 @@ reload }`. `update()` is optimistic plus a 500 ms debounced PROPPATCH, with a `p
 
 - `pnpm lint && pnpm check:types && pnpm exec vitest run && pnpm l10n:check && pnpm build`: what
   `.github/workflows/ci.yml` runs, and what must be green.
-  `dist/` is build output, git-ignored and rebuilt on every CI run — installs come from the release
+  `dist/` is build output, git-ignored and rebuilt on every CI run: installs come from the release
   zip, and from a clone you run `pnpm install && pnpm build`.
 - Unit tests mock `@opencloud-eu/web-pkg` per spec (see `tests/unit/settings-page.spec.ts` for the router mock
   shape). Fake timers plus a pinned clock for anything time-based.

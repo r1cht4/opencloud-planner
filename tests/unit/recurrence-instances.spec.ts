@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const authState = vi.hoisted(() => ({ accessToken: 'test-token' }))
 
@@ -14,15 +14,6 @@ import {
   upsertRecurrenceOverrideIcs
 } from '../../src/composables/useCalendarService'
 
-function stubUtcTz() {
-  vi.stubGlobal('Intl', {
-    ...Intl,
-    DateTimeFormat: function () {
-      return { resolvedOptions: () => ({ timeZone: 'UTC' }) }
-    }
-  } as any)
-}
-
 async function weeklyEvent() {
   const ics = await buildIcs({
     id: 'weekly-1',
@@ -37,14 +28,6 @@ async function weeklyEvent() {
 }
 
 describe('recurring instance EXDATE and RECURRENCE-ID handling', () => {
-  beforeEach(() => {
-    stubUtcTz()
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   it('adds an EXDATE for a single occurrence', async () => {
     const event = await weeklyEvent()
     const occurrences = await expandRecurringEvents(

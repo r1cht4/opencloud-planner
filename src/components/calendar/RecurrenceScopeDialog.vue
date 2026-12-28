@@ -26,13 +26,18 @@
                 : $gettext('Do you want to update only this event or the entire series?')
           }}
         </p>
+        <!-- Dismissive left, the two affirmative scopes right (same skeleton as
+             ContactDialog / MoveConfirmDialog, and as the dialogs that keep an
+             extra action on the far left: EventDialog's "Delete", TaskDialog's
+             "Delete", ContactsToolsCard's "Skip"). "Cancel" used to sit between
+             the two scopes, where it read as the middle of three options. -->
         <div class="modal-actions">
-          <oc-button appearance="outline" @click="emit('select', 'single')">
-            {{ $gettext('Only this event') }}
-          </oc-button>
-          <div class="spacer" />
           <oc-button appearance="outline" @click="emit('cancel')">
             {{ $gettext('Cancel') }}
+          </oc-button>
+          <div class="spacer" />
+          <oc-button appearance="outline" @click="emit('select', 'single')">
+            {{ $gettext('Only this event') }}
           </oc-button>
           <oc-button appearance="filled" @click="emit('select', 'series')">
             {{ $gettext('Entire series') }}

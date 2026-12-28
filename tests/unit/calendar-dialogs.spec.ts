@@ -124,6 +124,31 @@ describe('RecurrenceScopeDialog', () => {
     expect(wrapper.emitted('select')?.[1]).toEqual(['series'])
   })
 
+  it('keeps "Cancel" outside the two scopes, on the left', async () => {
+    // User feedback: the dialog showed [Only this event] [Cancel] [Entire
+    // series], so "Cancel" read as the middle of three options. Convention in
+    // the other dialogs (ContactDialog, MoveConfirmDialog, …): the dismissive
+    // button sits on the far left, the affirmatives on the right.
+    wrapper = mount(RecurrenceScopeDialog, {
+      props: { mode: 'save' },
+      global: { stubs },
+      attachTo: document.body
+    })
+
+    const panel = q<HTMLElement>('.modal-panel')
+    const labels = Array.from(panel.querySelectorAll('.modal-actions button')).map((b) =>
+      b.textContent?.trim()
+    )
+    expect(labels).toEqual(['Cancel', 'Only this event', 'Entire series'])
+    // "Cancel" is the first child of the action row, the scopes come after the
+    // spacer that pushes them to the right.
+    const actions = panel.querySelector('.modal-actions')!
+    expect(actions.firstElementChild?.tagName).toBe('BUTTON')
+    expect(actions.firstElementChild?.textContent?.trim()).toBe('Cancel')
+    expect(actions.querySelector('.spacer')).not.toBeNull()
+    expect(actions.lastElementChild?.textContent?.trim()).toBe('Entire series')
+  })
+
   it('asks about deletion when mode is delete and closes on cancel', async () => {
     wrapper = mount(RecurrenceScopeDialog, {
       props: { mode: 'delete' },

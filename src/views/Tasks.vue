@@ -112,7 +112,10 @@
                     <span v-if="isOverdue(task)" class="task-badge task-badge--overdue">
                       {{ $gettext('Overdue') }}
                     </span>
-                    <span v-if="task.priority" class="task-badge">
+                    <span
+                      v-if="task.priority"
+                      :class="['task-badge', `task-badge--${priorityLevelOf(task.priority)}`]"
+                    >
                       {{ priorityLabel(task.priority) }}
                     </span>
                   </span>
@@ -184,6 +187,7 @@ const {
   isOverdue,
   formatDue,
   priorityLabel,
+  priorityLevelOf,
   toggleComplete,
   openCreateDialog,
   openEditDialog,
@@ -466,6 +470,18 @@ onMounted(loadInitial)
 .task-badge--overdue {
   background: var(--oc-role-error-container, #ffdad6);
   color: var(--oc-role-on-error-container, #410002);
+}
+/* Priority "High" is importance, not a warning like "Overdue": a rose tint of
+   the error role keeps the two apart when a task shows both badges, so it stays
+   deliberately weaker than the filled overdue badge. Token-based, so light and
+   dark theme both get a readable tint (mixed against the surface role). */
+.task-badge--high {
+  background: color-mix(
+    in oklab,
+    var(--oc-role-error, #ba1a1a) 14%,
+    var(--oc-role-surface, #fbfcfe)
+  );
+  color: var(--oc-role-error, #ba1a1a);
 }
 
 .task-delete {

@@ -7,5 +7,14 @@ type = http_x_remote_user
 [storage]
 filesystem_folder = /var/lib/radicale/collections
 
+# Map-based sharing between users (Radicale 3.7+). Without this block the
+# Planner's sharing controls (Settings -> Data) stay hidden: the app probes for
+# the sharing collection and finds none. See docs/INSTALL.md section 2.4.
+[sharing]
+type = csv
+collection_by_map = true
+permit_create_map = true
+permit_properties_overlay = true
+
 [logging]
 level = info

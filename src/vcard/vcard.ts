@@ -10,6 +10,7 @@
  */
 
 import type { Contact } from '../types'
+import { uniqueCategories } from '../composables/contactCategories'
 
 function unfoldVcard(raw: string): string {
   return raw.replace(/\r?\n[ \t]/g, '')
@@ -260,7 +261,13 @@ export function parseVcard(raw: string): Contact {
         break
       }
       case 'CATEGORIES':
-        contact.categories = value.split(',').map((c) => unescapeVcardText(c.trim()))
+        // A vCard may carry several CATEGORIES lines and clients write the same
+        // category in different casings. Identity is case-insensitive, the
+        // first-seen spelling is kept (see `contactCategories`).
+        contact.categories = uniqueCategories([
+          ...(contact.categories || []),
+          ...splitEscaped(value, ',').map((category) => unescapeVcardText(category.trim()))
+        ])
         break
       case 'BDAY': {
         contact.birthday = parseBdayValue(value, params)

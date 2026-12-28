@@ -6,9 +6,9 @@
  * and on external changes (`useCollectionSync`), and run the birthday
  * auto-sync once per day.
  *
- * The VEVENT filter lives here: the calendar list keeps only collections whose
- * `supported-calendar-component-set` accepts VEVENT — task-only lists
- * (VTODO) must not show up as calendars.
+ * The VEVENT filter lives in `useCalendarService.fetchCalendars` (shared with
+ * Settings → Data and the task service's mirror), so this module just consumes
+ * the filtered list: task-only lists (VTODO) never reach the calendar grid.
  */
 
 import { ref } from 'vue'
@@ -16,12 +16,8 @@ import { useDAVClient } from './useDAVClient'
 import { useCalendarService, expandRecurringEvents } from './useCalendarService'
 import { useCollectionSync } from './useCollectionSync'
 import { useBirthdaySync } from './useBirthdaySync'
-import { discoverCollections, supportsComponent } from './davCollections'
 import { computeLoadedRange, mergeRefreshedEvents } from './calendarViewUtils'
 import type { CalendarCollection, CalendarEvent } from '../types'
-
-/** Component a calendar must accept to be listed in the Calendar app. */
-const EVENT_COMPONENT = 'VEVENT'
 
 export interface CalendarEvents {
   calendars: import('vue').Ref<CalendarCollection[]>
@@ -41,7 +37,7 @@ export interface CalendarEvents {
 }
 
 export function useCalendarEvents(opts: { birthdayCalendarName: () => string }): CalendarEvents {
-  const { ensureReady, getState } = useDAVClient()
+  const { ensureReady } = useDAVClient()
   const { calendars, events, loading, error, fetchCalendars, fetchEvents } = useCalendarService()
   const { maybeAutoSync } = useBirthdaySync()
 
@@ -51,27 +47,15 @@ export function useCalendarEvents(opts: { birthdayCalendarName: () => string }):
   const loadedRange = ref<{ start: Date; end: Date } | null>(null)
 
   /**
-   * fetchCalendars lists every calendar collection; keep only those whose
-   * supported-calendar-component-set accepts VEVENT (an absent set means the
-   * server default, which Radicale answers with VEVENT+VTODO+VJOURNAL).
+   * The calendar list of this page.
+   *
+   * This used to run a second discovery to drop VTODO-only collections, because
+   * `fetchCalendars` returned every `<calendar/>` collection. That filter now
+   * lives in the service itself (same `supportsComponent(…, EVENT_COMPONENT)`
+   * rule), so one PROPFIND is enough and every consumer sees the same list.
    */
-  async function loadCalendars(): Promise<CalendarCollection[]> {
-    const cals = await fetchCalendars()
-    const state = getState('calendar')
-    if (!state || cals.length === 0) return calendars.value
-    try {
-      const origin = new URL(state.baseUrl).origin
-      const discovered = await discoverCollections('calendar', state.principalUrl, { origin })
-      const eventUrls = new Set(
-        discovered
-          .filter((collection) => supportsComponent(collection, EVENT_COMPONENT))
-          .map((collection) => collection.url)
-      )
-      calendars.value = cals.filter((cal) => eventUrls.has(cal.url))
-    } catch {
-      // Discovery failed — the service already recorded the error; keep its list.
-    }
-    return calendars.value
+  function loadCalendars(): Promise<CalendarCollection[]> {
+    return fetchCalendars()
   }
 
   function getExpansionRange(): { start: Date; end: Date } {

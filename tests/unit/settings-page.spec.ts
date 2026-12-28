@@ -327,7 +327,7 @@ describe('Settings page', () => {
       'Contacts',
       'Tasks',
       'Data',
-      'Devices',
+      'Sync',
       'About'
     ])
     for (const [index, id] of ids.entries()) {
